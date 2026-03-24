@@ -1,35 +1,93 @@
 # FitTracker
 
-FitTracker is a local-first AI fitness app built with Expo, React Native, TypeScript, and SQLite.
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Expo](https://img.shields.io/badge/Expo-55-000020?logo=expo)
+![React Native](https://img.shields.io/badge/React%20Native-0.83-61DAFB?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript)
+![SQLite](https://img.shields.io/badge/SQLite-local--first-003B57?logo=sqlite)
 
-This project is designed around a practical fitness data loop instead of a content or subscription model:
+**中文**
 
-1. generate a structured training plan
-2. log workout, meal, hydration, and running data locally
-3. feed real user completion data back into the next planning cycle
+FitTracker 是一个本地优先的 AI 健身 App，基于 Expo、React Native、TypeScript 和 SQLite 构建。  
+它想解决的问题很直接：少一点课程推销和订阅套路，多一点真正围绕训练、饮食、跑步和持续调整的实用能力。
 
-From a technical perspective, the project combines Expo Router navigation, SQLite-backed local persistence, secure local API key storage, multimodal AI calls for food analysis, and GPS-based running records in a single mobile app codebase.
+这个项目的核心不是把 AI 当成噱头，而是把 AI 放在一个完整闭环里：
 
-## Core Capabilities
+1. 生成训练计划  
+2. 记录真实完成情况  
+3. 用真实反馈推动下一轮调整
 
-- AI workout planning with daily exercise-level detail
-- configurable 7 / 14 / 28 day plan generation
-- per-exercise workout logging with sets, reps, weight, and notes
-- meal logging through manual entry, camera capture, and photo library recognition
-- running session tracking with elapsed time, distance, pace, and route-point storage
-- body baseline, goals, hydration, and summary settings
-- local-first storage with `expo-sqlite`
-- secure provider configuration and API key storage with `expo-secure-store`
+**English**
 
-## Technical Highlights
+FitTracker is a local-first AI fitness app built with Expo, React Native, TypeScript, and SQLite.  
+The goal is simple: less subscription-first product design, more practical tooling around training, nutrition, running, and iterative adjustment.
 
-- **Local-first architecture**: core records live on-device in SQLite instead of requiring a backend.
-- **AI as a planning layer, not a source of truth**: accepted user logs remain the durable source of truth; AI outputs are suggestions or generated plan artifacts.
-- **Structured storage for AI outputs**: plan versions and adjustment history are persisted for traceability.
-- **Expo-native hybrid workflow**: the project uses Expo modules and Router, while still supporting native Android builds when needed.
-- **Feature-oriented code organization**: route screens, data services, shared utilities, and domain features are clearly separated.
+The app treats AI as part of a real feedback loop:
 
-## Stack
+1. generate a plan  
+2. log what actually happened  
+3. use real data to improve the next plan
+
+## Highlights / 亮点
+
+- AI workout planning with exercise-level daily detail  
+  AI 训练计划细化到每天动作、组数和次数
+- Configurable 7 / 14 / 28 day plan generation  
+  支持 7 / 14 / 28 天周期生成
+- Per-exercise workout logging with sets, reps, weight, and notes  
+  支持逐动作记录完成组数、次数、重量和备注
+- Meal logging via manual entry, camera, and photo library recognition  
+  支持手动记录、拍照识别、相册识别
+- Running tracking with time, distance, pace, and route points  
+  支持跑步时间、距离、配速和轨迹点记录
+- Local-first data storage with secure local API key handling  
+  数据本地优先，API Key 使用本地安全存储
+
+## Why This Project / 为什么做这个项目
+
+**中文**
+
+很多健身产品更像内容平台、课程平台或者订阅平台。  
+FitTracker 想做的是另一种路径：把用户自己的训练和记录数据留在本地，把 AI 当成计划和分析层，而不是把用户体验建立在“先付费、再解锁基础功能”上。
+
+**English**
+
+Many fitness products are optimized for content delivery, subscriptions, or course packaging.  
+FitTracker takes a different approach: keep user data local, use AI as a planning and analysis layer, and treat structured personal records as the real source of truth.
+
+## Current Scope / 当前功能范围
+
+### Training / 训练
+
+- current plan view / 当前计划页
+- day detail and check-in / 单日详情与打卡
+- exercise-level completion logging / 动作级完成记录
+- local fallback plan when AI fails / AI 失败时自动回退本地详细计划
+
+### Nutrition / 饮食
+
+- meal timeline / 饮食时间线
+- calorie and macro summary / 热量与三大营养素汇总
+- manual entry / 手动录入
+- AI food image recognition / AI 食物识别
+- camera + photo library support / 拍照与相册识别
+
+### Running / 跑步
+
+- run dashboard / 跑步主页
+- GPS-based tracking / GPS 跑步记录
+- elapsed time, distance, and pace / 时间、距离、配速
+- route-point persistence / 轨迹点存储
+- Baidu Map integration hooks reserved / 已预留百度地图接入接口
+
+### Profile & Settings / 个人资料与设置
+
+- body baseline entry / 身体基础信息
+- goal settings / 目标设置
+- AI provider settings / AI 服务商设置
+- app-level settings / 应用级设置
+
+## Tech Stack / 技术栈
 
 - Expo 55
 - React Native 0.83
@@ -41,224 +99,149 @@ From a technical perspective, the project combines Expo Router navigation, SQLit
 - Expo Location
 - Expo Image Picker
 
-## Architecture Overview
+## Architecture / 架构概览
 
-### App Layer
+### App Layer / 页面层
 
-The `app/` directory contains Expo Router screens and navigation layout.
+`app/` contains Expo Router screens and navigation structure.  
+`app/` 目录负责 Expo Router 页面与导航结构。
 
-- `app/(tabs)/` contains the primary tab-based experience
-- `app/logs/` contains log-specific detail pages
-- `app/profile/` contains user profile and goal flows
-- `app/settings/` contains AI and app-level settings
-- `app/run/` contains active running session flows
+- `app/(tabs)/`: main tab experience
+- `app/logs/`: logging-related pages
+- `app/profile/`: profile and goal pages
+- `app/settings/`: AI and app settings
+- `app/run/`: active running flow
 
-### Data Layer
+### Data Layer / 数据层
 
-The `src/database/` directory owns persistence and service access.
+`src/database/` owns the SQLite schema and service layer.  
+`src/database/` 负责 SQLite 表结构与服务封装。
 
-- [`schema.ts`](./src/database/schema.ts) defines the SQLite schema
-- `services/` provides table-specific service classes
-- `services/index.ts` exposes the service container used by screens and features
+- [`schema.ts`](./src/database/schema.ts): database schema
+- `services/`: table-specific service classes
+- `services/index.ts`: service container
 
-Important persisted domains:
+Main persisted domains:
 
-- user profile
-- goal profile
-- body baseline and measurements
-- workout plans and day plans
-- workout completions and exercises performed
-- food entries and food photo analyses
-- run sessions and route points
-- AI plan versions and adjustment events
+- user profile / 用户资料
+- goal profile / 目标信息
+- workout plans and completions / 训练计划与完成记录
+- food entries and AI food analysis / 饮食记录与 AI 识别结果
+- run sessions and route points / 跑步记录与轨迹点
+- AI plan versions and adjustment events / AI 计划版本与调整事件
 
-### Feature Layer
+### Shared Layer / 共享层
 
-The `src/features/` directory contains domain-oriented modules such as:
+`src/shared/` contains reusable UI, hooks, constants, types, and utilities.  
+`src/shared/` 提供公共组件、Hooks、常量、类型和工具函数。
 
-- AI
-- food
-- home
-- plan
-- running
-- settings
-- water
-- weight
-- workouts
-
-### Shared Layer
-
-The `src/shared/` directory contains:
-
-- reusable UI components
-- constants
-- hooks
-- utility helpers
-- database type definitions
-
-## Repository Layout
+## Repository Layout / 仓库结构
 
 ```text
 app/                    Expo Router screens
-assets/                 app icons and splash assets
-docs/                   product and schema design notes
-src/database/           SQLite schema and service layer
-src/features/           feature-oriented modules
+assets/                 icons and splash assets
+docs/                   product and schema notes
+src/database/           SQLite schema and services
+src/features/           feature modules
 src/shared/             shared UI, hooks, types, and utils
 app.json                Expo app config
 eas.json                EAS build config
 package.json            scripts and dependencies
 ```
 
-## Current Feature Status
+## Getting Started / 本地运行
 
-### Training
+### Requirements / 环境要求
 
-- current plan view
-- upcoming day list
-- day detail modal
-- exercise-level completion logging
-- local starter-plan fallback when AI generation fails
-
-### Nutrition
-
-- meal timeline
-- macro summary
-- manual meal entry
-- AI image-based meal recognition
-- camera and photo library support
-
-### Running
-
-- run dashboard
-- GPS-based run tracking
-- elapsed time, distance, and pace calculations
-- route-point persistence for later map rendering
-- Baidu Map integration hooks reserved in settings and running modules
-
-### Profile and Settings
-
-- body baseline entry
-- goal settings
-- AI provider settings
-- app-level settings screens
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20 or newer
+- Node.js 20+
 - npm
-- Android Studio / Android SDK for Android builds
-- a physical Android device or emulator for local testing
+- Android Studio / Android SDK
+- Android device or emulator
 
-### Install Dependencies
+### Install / 安装依赖
 
 ```bash
 npm install
 ```
 
-The repository includes `.npmrc` with `legacy-peer-deps=true` to reduce dependency resolution issues with local installs.
+The repo includes `.npmrc` with `legacy-peer-deps=true`.  
+仓库内已包含 `.npmrc`，用于减少本地安装依赖时的 peer dependency 问题。
 
-### Start Expo Development Server
+### Start / 启动开发环境
 
 ```bash
 npm run start
 ```
 
-### Run On Android
+### Run On Android / 在 Android 上运行
 
 ```bash
 npx expo run:android
 ```
 
-### Build A Release APK Locally
-
-```bash
-cd android
-./gradlew assembleRelease
-```
-
-On Windows:
+### Build Release APK / 本地构建 Release APK
 
 ```powershell
 cd android
 .\gradlew.bat assembleRelease
 ```
 
-## Scripts
+## AI Integration / AI 接入说明
 
-Defined in [`package.json`](./package.json):
+FitTracker uses OpenAI-compatible `chat/completions` style APIs through configurable provider settings.  
+FitTracker 通过可配置的 OpenAI-compatible `chat/completions` 接口接入不同 AI 服务商。
 
-```bash
-npm run start
-npm run android
-npm run ios
-npm run web
-```
-
-## AI Integration
-
-The app uses OpenAI-compatible `chat/completions` style APIs through configurable provider settings.
-
-Current provider presets:
+Current provider presets / 当前内置 provider:
 
 - Kimi
 - MiMo
 - MiniMax
 
-AI is currently used for:
+Current AI usage / 当前 AI 用途:
 
-- plan generation
-- meal image analysis
+- workout plan generation / 训练计划生成
+- food image analysis / 食物图片识别
 
-### Storage Model
+### Storage Model / 存储原则
 
 - API keys are stored locally with `expo-secure-store`
-- provider settings are stored locally
-- accepted AI plan outputs can be versioned into SQLite
-- final user-confirmed data remains the source of truth
+- Provider settings are stored locally
+- Accepted AI outputs can be versioned into SQLite
+- User-confirmed records remain the source of truth
 
-### Important Note
+API Key 使用 `expo-secure-store` 本地安全存储；  
+用户确认后的记录始终是真实数据来源，AI 结果只是建议或中间产物。
 
-The repository does **not** include any API key, cloud backend, or remote sync service.
+## Open Source Notes / 开源说明
 
-## Native Folder Strategy
+- No API key is included
+- No cloud backend is included
+- No remote sync is currently implemented
+- Build artifacts and local private config are ignored
 
-This repository is currently structured as an Expo-first project. Native folders can be generated and used locally, but they are not intended to be the primary committed source of truth for open-source collaboration.
+仓库中不包含 API Key、云端后端或远程同步能力；  
+构建产物和本地私有配置已通过 `.gitignore` 排除。
 
-If you clone the repository without native folders, you can still work with it through the Expo workflow and regenerate native output when needed.
-
-## Documentation
-
-Design notes included in the repository:
+## Documentation / 文档
 
 - [App Navigation V2](./docs/app-navigation-v2.md)
 - [Database Schema V2](./docs/database-schema-v2.md)
 - [Contributing](./CONTRIBUTING.md)
 
-## Development Notes
+## Limitations / 当前边界
 
-- data persistence is intentionally local-first
-- the app is optimized for iterative product and architecture exploration
-- AI-generated plans are normalized before being saved into the local database
-- image recognition output is confirmed by the user before being treated as final nutrition data
+- AI quality depends on provider latency and model quality
+- no cloud sync yet
+- running background behavior can still be improved
+- food recognition may still require manual confirmation
 
-## Known Limitations
+## Roadmap / 后续计划
 
-- AI quality depends on third-party provider latency and model quality
-- no cloud sync is implemented
-- iOS has not been the primary target so far
-- running background behavior still depends on platform constraints and can be improved further
-- food recognition is intentionally conservative and may still require manual correction
-
-## Roadmap
-
-- stronger AI adjustment logic based on completion history
-- clearer plan history and weekly summary review
-- better map visualization for running routes
-- more robust nutrition parsing and confirmation UX
-- improved validation and diagnostics for AI connection testing
+- better AI adjustment based on completion history
+- clearer weekly summary and plan history review
+- stronger map rendering for running routes
+- better nutrition parsing and confirmation UX
+- more robust AI diagnostics and validation
 
 ## License
 
