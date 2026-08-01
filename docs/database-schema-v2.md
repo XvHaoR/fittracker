@@ -5,6 +5,7 @@
 This schema is for a local-first Android personal fitness app V2.
 
 Goals:
+
 - support one primary user
 - persist all important health/fitness records locally
 - support AI-generated plans and plan adjustments
@@ -37,14 +38,15 @@ Purpose:
 Store stable personal baseline information.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - nickname TEXT
 - sex TEXT NULL
 - birth_year INTEGER NULL
 - height_cm REAL NULL
 - training_level TEXT NULL
-- preferred_training_types TEXT NULL            # JSON string array
-- equipment_access TEXT NULL                    # JSON string array
+- preferred_training_types TEXT NULL # JSON string array
+- equipment_access TEXT NULL # JSON string array
 - injury_notes TEXT NULL
 - schedule_constraints TEXT NULL
 - units_weight TEXT NOT NULL DEFAULT 'kg'
@@ -54,6 +56,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - one row is enough for V2
 - avoid storing too much derived information here
 
@@ -65,9 +68,10 @@ Purpose:
 Store current active fitness goals.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
-- goal_type TEXT NOT NULL                       # fat_loss / muscle_gain / endurance / maintenance / recomposition
+- goal_type TEXT NOT NULL # fat_loss / muscle_gain / endurance / maintenance / recomposition
 - target_weight_kg REAL NULL
 - weekly_weight_change_target REAL NULL
 - target_date TEXT NULL
@@ -80,6 +84,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - V2 can keep multiple historical goals, but only one active goal is typical
 
 ---
@@ -90,6 +95,7 @@ Purpose:
 Store baseline onboarding body data.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - weight_kg REAL NULL
@@ -105,6 +111,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - use as onboarding snapshot
 - later records go into dedicated tracking tables
 
@@ -116,11 +123,12 @@ Purpose:
 Store weight history.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - measured_at TEXT NOT NULL
 - weight_kg REAL NOT NULL
-- source_type TEXT NOT NULL DEFAULT 'user'      # user / ai_estimated / imported
+- source_type TEXT NOT NULL DEFAULT 'user' # user / ai_estimated / imported
 - note TEXT NULL
 - created_at TEXT NOT NULL
 - updated_at TEXT NOT NULL
@@ -133,6 +141,7 @@ Purpose:
 Store body circumference and related manual measurements.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - measured_at TEXT NOT NULL
@@ -150,6 +159,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - allow partial measurements
 - V2 should not require full-body photo inference
 
@@ -161,6 +171,7 @@ Purpose:
 Store water intake events.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - logged_at TEXT NOT NULL
@@ -171,6 +182,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - total daily water can be derived by aggregation
 
 ---
@@ -181,14 +193,15 @@ Purpose:
 Store high-level plan blocks.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - title TEXT NULL
 - start_date TEXT NOT NULL
 - end_date TEXT NOT NULL
 - duration_days INTEGER NOT NULL
-- goal_focus TEXT NOT NULL                      # JSON string array
-- status TEXT NOT NULL                          # active / archived / replaced / draft
+- goal_focus TEXT NOT NULL # JSON string array
+- status TEXT NOT NULL # active / archived / replaced / draft
 - source_type TEXT NOT NULL DEFAULT 'ai'
 - based_on_goal_id TEXT NULL
 - coach_note TEXT NULL
@@ -199,6 +212,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - every accepted plan block gets its own record
 - never overwrite the previous one destructively
 
@@ -210,11 +224,12 @@ Purpose:
 Store day-level plan items.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - plan_id TEXT NOT NULL
 - user_id TEXT NOT NULL
 - plan_date TEXT NOT NULL
-- focus_type TEXT NOT NULL                      # upper_body / lower_body / full_body / run / recovery / rest
+- focus_type TEXT NOT NULL # upper_body / lower_body / full_body / run / recovery / rest
 - target_duration_min REAL NULL
 - calorie_target_kcal REAL NULL
 - protein_target_g REAL NULL
@@ -222,11 +237,12 @@ Fields:
 - coach_note TEXT NULL
 - run_target_json TEXT NULL
 - workout_items_json TEXT NULL
-- status TEXT NOT NULL DEFAULT 'planned'        # planned / adjusted / skipped / completed / replaced
+- status TEXT NOT NULL DEFAULT 'planned' # planned / adjusted / skipped / completed / replaced
 - created_at TEXT NOT NULL
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - JSON fields keep V2 flexible
 - workout_items_json can store sets/reps/rpe instructions
 
@@ -238,20 +254,22 @@ Purpose:
 Store actual completion result for a planned or ad hoc workout.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - plan_day_id TEXT NULL
 - completed_date TEXT NOT NULL
-- completion_type TEXT NOT NULL                 # as_planned / partial / extra / skipped / replaced
+- completion_type TEXT NOT NULL # as_planned / partial / extra / skipped / replaced
 - perceived_effort REAL NULL
 - duration_min REAL NULL
-- completion_ratio REAL NULL                    # 0-1 or >1 if over-completed
+- completion_ratio REAL NULL # 0-1 or >1 if over-completed
 - deviation_reason TEXT NULL
 - note TEXT NULL
 - created_at TEXT NOT NULL
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - this is the main input for AI plan adjustment
 
 ---
@@ -262,6 +280,7 @@ Purpose:
 Store detailed exercises actually performed in a workout.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - workout_completion_id TEXT NOT NULL
 - name TEXT NOT NULL
@@ -278,6 +297,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - supports both gym and cardio-style items
 
 ---
@@ -288,21 +308,23 @@ Purpose:
 Store final accepted meal records.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - eaten_at TEXT NOT NULL
-- meal_type TEXT NOT NULL                       # breakfast / lunch / dinner / snack / unknown
+- meal_type TEXT NOT NULL # breakfast / lunch / dinner / snack / unknown
 - total_calories_kcal REAL NULL
 - protein_g REAL NULL
 - carbs_g REAL NULL
 - fat_g REAL NULL
-- source_type TEXT NOT NULL                     # manual / ai_confirmed / ai_corrected
+- source_type TEXT NOT NULL # manual / ai_confirmed / ai_corrected
 - note TEXT NULL
 - photo_uri TEXT NULL
 - created_at TEXT NOT NULL
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - this table stores accepted final truth for the meal
 - do not store uncertain AI guesses here before confirmation
 
@@ -314,6 +336,7 @@ Purpose:
 Store the food items belonging to a meal.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - food_entry_id TEXT NOT NULL
 - item_name TEXT NOT NULL
@@ -335,12 +358,13 @@ Purpose:
 Store raw or intermediate AI analysis for meal photos before user confirmation.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - analyzed_at TEXT NOT NULL
 - photo_uri TEXT NOT NULL
 - model_name TEXT NULL
-- analysis_status TEXT NOT NULL                # pending / parsed / failed / confirmed / corrected
+- analysis_status TEXT NOT NULL # pending / parsed / failed / confirmed / corrected
 - raw_response_text TEXT NULL
 - parsed_result_json TEXT NULL
 - confidence REAL NULL
@@ -350,6 +374,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - separate intermediate AI interpretation from final meal record
 
 ---
@@ -360,12 +385,13 @@ Purpose:
 Store running session summary.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - linked_plan_day_id TEXT NULL
 - started_at TEXT NOT NULL
 - ended_at TEXT NULL
-- session_status TEXT NOT NULL                 # active / paused / completed / discarded / interrupted
+- session_status TEXT NOT NULL # active / paused / completed / discarded / interrupted
 - elapsed_time_sec REAL NULL
 - moving_time_sec REAL NULL
 - distance_km REAL NULL
@@ -380,6 +406,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - running summary stays here
 - detailed route points go to a separate table
 
@@ -391,6 +418,7 @@ Purpose:
 Store ordered route points for a run.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - run_session_id TEXT NOT NULL
 - point_index INTEGER NOT NULL
@@ -405,6 +433,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - index route points for rendering
 - simplify only for display if needed, not by overwriting raw route blindly
 
@@ -416,11 +445,12 @@ Purpose:
 Store versioned AI planning and adjustment artifacts.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - related_plan_id TEXT NULL
 - related_previous_plan_id TEXT NULL
-- event_type TEXT NOT NULL                     # initial_plan / adjustment / weekly_replan
+- event_type TEXT NOT NULL # initial_plan / adjustment / weekly_replan
 - request_context_json TEXT NOT NULL
 - response_schema_kind TEXT NOT NULL
 - response_schema_version TEXT NOT NULL
@@ -432,6 +462,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - critical for traceability
 - lets you inspect why a plan changed
 
@@ -443,14 +474,15 @@ Purpose:
 Store plan deviation analysis and applied scope.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - base_plan_id TEXT NOT NULL
 - triggered_by_completion_id TEXT NULL
 - effective_from_date TEXT NOT NULL
-- deviation_type TEXT NOT NULL                 # under_complete / over_complete / skipped / replaced / fatigue / injury / diet_mismatch
-- severity_level INTEGER NOT NULL              # 0 / 1 / 2 / 3
-- change_scope TEXT NOT NULL                   # none / next_3_days / remaining_week / remaining_block
+- deviation_type TEXT NOT NULL # under_complete / over_complete / skipped / replaced / fatigue / injury / diet_mismatch
+- severity_level INTEGER NOT NULL # 0 / 1 / 2 / 3
+- change_scope TEXT NOT NULL # none / next_3_days / remaining_week / remaining_block
 - summary_text TEXT NULL
 - old_plan_version_id TEXT NULL
 - new_plan_version_id TEXT NULL
@@ -465,6 +497,7 @@ Purpose:
 Compress historical raw data into summary memory.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - user_id TEXT NOT NULL
 - week_start_date TEXT NOT NULL
@@ -487,6 +520,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - older history can be summarized here
 - later AI planning uses summaries plus recent 14-day raw events
 
@@ -498,6 +532,7 @@ Purpose:
 Store local app configuration.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - key TEXT NOT NULL UNIQUE
 - value_text TEXT NULL
@@ -505,6 +540,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Recommended keys:
+
 - ai_base_url
 - ai_model_name
 - daily_water_goal_ml
@@ -513,6 +549,7 @@ Recommended keys:
 - raw_window_days
 
 Notes:
+
 - sensitive data like api key should be stored in secure storage, not plain settings table
 
 ---
@@ -523,6 +560,7 @@ Purpose:
 Speed up dashboard queries.
 
 Fields:
+
 - id TEXT PRIMARY KEY
 - metric_date TEXT NOT NULL UNIQUE
 - total_water_ml REAL NULL
@@ -534,6 +572,7 @@ Fields:
 - updated_at TEXT NOT NULL
 
 Notes:
+
 - optional optimization table
 - can be derived later if not needed initially
 
@@ -542,6 +581,7 @@ Notes:
 ## Suggested indexes
 
 Recommended indexes:
+
 - weight_entry(user_id, measured_at)
 - body_measurement_entry(user_id, measured_at)
 - water_entry(user_id, logged_at)

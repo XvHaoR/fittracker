@@ -2,14 +2,17 @@ import { useState, useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert } from 'react-native';
 import { getServices } from '../../database/services';
-import { getToday, addDays } from '../../shared/utils';
 
 export function useProfile() {
   const [profile, setProfile] = useState<any>(null);
   const [goal, setGoal] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useFocusEffect(useCallback(() => { loadData(); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
 
   const loadData = async () => {
     setLoading(true);
@@ -21,7 +24,8 @@ export function useProfile() {
         const g = await services.goalProfile.getActive(p.id);
         setGoal(g);
       }
-    } catch {} finally {
+    } catch {
+    } finally {
       setLoading(false);
     }
   };
@@ -56,16 +60,25 @@ export function useProfile() {
   return { profile, goal, loading, updateProfile, updateGoal, reload: loadData };
 }
 
+function num(value: string | number | null | undefined): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim()) {
+    const n = Number.parseFloat(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 export async function completeOnboarding(data: {
   nickname: string;
   sex?: string;
-  birthYear?: string;
-  height?: string;
-  weight?: string;
-  waist?: string;
-  bodyFat?: string;
+  birthYear?: string | number;
+  height?: string | number;
+  weight?: string | number;
+  waist?: string | number;
+  bodyFat?: string | number;
   goalType: string;
-  targetWeight?: string;
+  targetWeight?: string | number;
   trainingDays?: number;
   equipment?: string;
   aiBaseUrl?: string;
@@ -79,9 +92,14 @@ export async function completeOnboarding(data: {
     const profile = await services.userProfile.create({
       nickname: data.nickname || null,
       sex: data.sex || null,
-      birth_year: data.birthYear ? parseInt(data.birthYear) : null,
-      height_cm: data.height ? parseFloat(data.height) : null,
-      training_level: (data.trainingDays || 0) >= 5 ? 'advanced' : (data.trainingDays || 0) >= 4 ? 'intermediate' : 'beginner',
+      birth_year: num(data.birthYear),
+      height_cm: num(data.height),
+      training_level:
+        (data.trainingDays || 0) >= 5
+          ? 'advanced'
+          : (data.trainingDays || 0) >= 4
+            ? 'intermediate'
+            : 'beginner',
       preferred_training_types: null,
       equipment_access: data.equipment || null,
       injury_notes: null,
@@ -93,27 +111,38 @@ export async function completeOnboarding(data: {
 
     await services.bodyBaseline.create({
       user_id: profile.id,
-      weight_kg: data.weight ? parseFloat(data.weight) : null,
-      waist_cm: data.waist ? parseFloat(data.waist) : null,
-      chest_cm: null, hip_cm: null, arm_cm: null, thigh_cm: null,
-      body_fat_pct: data.bodyFat ? parseFloat(data.bodyFat) : null,
-      resting_heart_rate: null, notes: null,
+      weight_kg: num(data.weight),
+      waist_cm: num(data.waist),
+      chest_cm: null,
+      hip_cm: null,
+      arm_cm: null,
+      thigh_cm: null,
+      body_fat_pct: num(data.bodyFat),
+      resting_heart_rate: null,
+      notes: null,
     });
 
     await services.goalProfile.create({
       user_id: profile.id,
       goal_type: data.goalType as any,
-      target_weight_kg: data.targetWeight ? parseFloat(data.targetWeight) : null,
-      weekly_weight_change_target: data.goalType === 'fat_loss' ? -0.5 : data.goalType === 'muscle_gain' ? 0.25 : null,
-      target_date: null, target_calorie_strategy: null,
-      target_protein_g: null, target_water_ml: 2500,
-      notes: null, is_active: 1,
+      target_weight_kg: num(data.targetWeight),
+      weekly_weight_change_target:
+        data.goalType === 'fat_loss' ? -0.5 : data.goalType === 'muscle_gain' ? 0.25 : null,
+      target_date: null,
+      target_calorie_strategy: null,
+      target_protein_g: null,
+      target_water_ml: 2500,
+      notes: null,
+      is_active: 1,
     });
 
-    if (data.weight) {
+    const initialWeight = num(data.weight);
+    if (initialWeight && initialWeight > 0) {
       await services.weightEntry.create({
-        user_id: profile.id, measured_at: now,
-        weight_kg: parseFloat(data.weight), source_type: 'user',
+        user_id: profile.id,
+        measured_at: now,
+        weight_kg: initialWeight,
+        source_type: 'user',
         note: '初始体重',
       });
     }
@@ -125,7 +154,11 @@ export async function completeOnboarding(data: {
         'https://api.minimaxi.com/v1': 'minimax',
       };
       const provider = providerMap[data.aiBaseUrl] || 'kimi';
-      await services.ai.saveSettings({ provider: provider as any, baseUrl: data.aiBaseUrl, modelName: data.aiModelName });
+      await services.ai.saveSettings({
+        provider: provider as any,
+        baseUrl: data.aiBaseUrl,
+        modelName: data.aiModelName,
+      });
     }
     if (data.aiApiKey) {
       await services.ai.saveApiKey(data.aiApiKey);

@@ -1,7 +1,6 @@
 import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 
-
 export class AppSettingService {
   constructor(private db: SQLite.SQLiteDatabase) {}
 

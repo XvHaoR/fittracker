@@ -17,7 +17,12 @@ export function useDatabase() {
           db = await SQLite.openDatabaseAsync(DATABASE_NAME);
           await initializeDatabase(db);
           services = initializeServices(db);
-          await services.userProfile.ensurePrimaryProfile();
+          const profile = await services.userProfile.ensurePrimaryProfile();
+          try {
+            await services.runSession.interruptStaleActiveRuns(profile.id);
+          } catch {
+            // Stale-session recovery must never block app startup.
+          }
         }
         setIsReady(true);
       } catch (e) {

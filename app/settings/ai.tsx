@@ -1,4 +1,4 @@
-﻿import { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -9,14 +9,15 @@ import { Button, Card, Header, InputField, SectionTitle } from '../../src/shared
 export default function AISettingsScreen() {
   const [selectedProvider, setSelectedProvider] = useState<AIProvider>('kimi');
   const [apiKey, setApiKey] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [modelName, setModelName] = useState('');
+  const [connectionStatus, setConnectionStatus] = useState<
+    'idle' | 'testing' | 'success' | 'error'
+  >('idle');
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useFocusEffect(useCallback(() => {
-    loadData();
-  }, []));
-
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       const services = getServices();
       const [settings, currentKey] = await Promise.all([
@@ -26,6 +27,11 @@ export default function AISettingsScreen() {
 
       if (settings) {
         setSelectedProvider(settings.provider || 'kimi');
+        setBaseUrl(settings.baseUrl);
+        setModelName(settings.modelName);
+      } else {
+        setBaseUrl(PROVIDERS[selectedProvider].baseUrl);
+        setModelName(PROVIDERS[selectedProvider].model);
       }
       if (currentKey) {
         setApiKey(currentKey);
@@ -33,26 +39,43 @@ export default function AISettingsScreen() {
     } catch {
       setConnectionStatus('idle');
     }
-  }
+  }, [selectedProvider]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+    }, [loadData])
+  );
 
   function handleSelectProvider(provider: AIProvider) {
     setSelectedProvider(provider);
     setConnectionStatus('idle');
+    setConnectionError(null);
+    setBaseUrl(PROVIDERS[provider].baseUrl);
+    setModelName(PROVIDERS[provider].model);
   }
 
   async function testConnection() {
     setConnectionStatus('testing');
+    setConnectionError(null);
     try {
       const services = getServices();
-      const provider = PROVIDERS[selectedProvider];
-      await services.ai.saveSettings({ provider: selectedProvider, baseUrl: provider.baseUrl, modelName: provider.model });
+      await services.ai.saveSettings({
+        provider: selectedProvider,
+        baseUrl: baseUrl.trim(),
+        modelName: modelName.trim(),
+      });
       if (apiKey) {
         await services.ai.saveApiKey(apiKey);
       }
       const result = await services.ai.testConnection();
-      setConnectionStatus(result ? 'success' : 'error');
-    } catch {
+      setConnectionStatus(result.ok ? 'success' : 'error');
+      if (!result.ok) {
+        setConnectionError(result.error || null);
+      }
+    } catch (error: any) {
       setConnectionStatus('error');
+      setConnectionError(error?.message || '连接失败。');
     }
   }
 
@@ -60,8 +83,11 @@ export default function AISettingsScreen() {
     setSaving(true);
     try {
       const services = getServices();
-      const provider = PROVIDERS[selectedProvider];
-      await services.ai.saveSettings({ provider: selectedProvider, baseUrl: provider.baseUrl, modelName: provider.model });
+      await services.ai.saveSettings({
+        provider: selectedProvider,
+        baseUrl: baseUrl.trim(),
+        modelName: modelName.trim(),
+      });
       if (apiKey) {
         await services.ai.saveApiKey(apiKey);
       }
@@ -79,31 +105,68 @@ export default function AISettingsScreen() {
       <View style={styles.content}>
         <Card style={styles.infoCard}>
           <Ionicons name="information-circle" size={22} color="#2563EB" />
-          <Text style={styles.infoText}>AI 是增强能力，不再是首次使用的前置条件。未配置时仍然可以记录数据并生成本地 starter plan。</Text>
+          <Text style={styles.infoText}>
+            AI 是增强能力，不再是首次使用的前置条件。未配置时仍然可以记录数据并生成本地 starter
+            plan。
+          </Text>
         </Card>
 
         <SectionTitle>选择服务商</SectionTitle>
-        {(Object.entries(PROVIDERS) as [AIProvider, typeof PROVIDERS['kimi']][]).map(([key, provider]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.providerCard, selectedProvider === key && styles.providerCardSelected]}
-            onPress={() => handleSelectProvider(key)}
-          >
-            <View style={styles.providerHeader}>
-              <Text style={[styles.providerName, selectedProvider === key && styles.providerNameSelected]}>{provider.name}</Text>
-              {selectedProvider === key ? <Ionicons name="checkmark-circle" size={22} color="#2563EB" /> : null}
-            </View>
-            <Text style={styles.providerModel}>模型：{provider.model}</Text>
-            <View style={styles.tagsRow}>
-              <View style={[styles.tag, provider.supportsImage ? styles.tagSuccess : styles.tagNeutral]}>
-                <Text style={styles.tagText}>{provider.supportsImage ? '支持图片识别' : '仅文本能力'}</Text>
+        {(Object.entries(PROVIDERS) as [AIProvider, (typeof PROVIDERS)['kimi']][]).map(
+          ([key, provider]) => (
+            <TouchableOpacity
+              key={key}
+              style={[styles.providerCard, selectedProvider === key && styles.providerCardSelected]}
+              onPress={() => handleSelectProvider(key)}
+            >
+              <View style={styles.providerHeader}>
+                <Text
+                  style={[
+                    styles.providerName,
+                    selectedProvider === key && styles.providerNameSelected,
+                  ]}
+                >
+                  {provider.name}
+                </Text>
+                {selectedProvider === key ? (
+                  <Ionicons name="checkmark-circle" size={22} color="#2563EB" />
+                ) : null}
               </View>
-              <View style={styles.tag}>
-                <Text style={styles.tagText}>OpenAI 兼容接口</Text>
+              <Text style={styles.providerModel}>模型：{provider.model}</Text>
+              <View style={styles.tagsRow}>
+                <View
+                  style={[
+                    styles.tag,
+                    provider.supportsImage ? styles.tagSuccess : styles.tagNeutral,
+                  ]}
+                >
+                  <Text style={styles.tagText}>
+                    {provider.supportsImage ? '支持图片识别' : '仅文本能力'}
+                  </Text>
+                </View>
+                <View style={styles.tag}>
+                  <Text style={styles.tagText}>OpenAI 兼容接口</Text>
+                </View>
               </View>
-            </View>
-          </TouchableOpacity>
-        ))}
+            </TouchableOpacity>
+          )
+        )}
+
+        <SectionTitle style={styles.sectionSpacing}>模型与接口</SectionTitle>
+        <InputField
+          label="模型名称"
+          value={modelName}
+          onChangeText={setModelName}
+          placeholder="例如：kimi-k2.6"
+          autoCapitalize="none"
+        />
+        <InputField
+          label="Base URL"
+          value={baseUrl}
+          onChangeText={setBaseUrl}
+          placeholder="https://api.moonshot.cn/v1"
+          autoCapitalize="none"
+        />
 
         <SectionTitle style={styles.sectionSpacing}>API Key</SectionTitle>
         <InputField
@@ -134,11 +197,18 @@ export default function AISettingsScreen() {
         {connectionStatus === 'error' ? (
           <Card style={styles.statusError}>
             <Ionicons name="close-circle" size={20} color="#DC2626" />
-            <Text style={styles.statusText}>连接失败，请检查 Key、网络和服务商地址。</Text>
+            <Text style={styles.statusText}>
+              {connectionError || '连接失败，请检查 Key、网络和服务商地址。'}
+            </Text>
           </Card>
         ) : null}
 
-        <Button title={saving ? '保存中...' : '保存设置'} onPress={handleSave} disabled={saving} style={styles.saveButton} />
+        <Button
+          title={saving ? '保存中...' : '保存设置'}
+          onPress={handleSave}
+          disabled={saving}
+          style={styles.saveButton}
+        />
       </View>
     </ScrollView>
   );
@@ -147,7 +217,12 @@ export default function AISettingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   content: { padding: 20, paddingBottom: 36 },
-  infoCard: { backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'flex-start', marginBottom: 24 },
+  infoCard: {
+    backgroundColor: '#EFF6FF',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 24,
+  },
   infoText: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, color: '#1D4ED8' },
   providerCard: {
     backgroundColor: '#FFFFFF',
@@ -174,8 +249,18 @@ const styles = StyleSheet.create({
   tagText: { fontSize: 12, color: '#334155' },
   sectionSpacing: { marginTop: 14 },
   testButton: { marginBottom: 16 },
-  statusSuccess: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0FDF4', marginBottom: 12 },
-  statusError: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FEF2F2', marginBottom: 12 },
+  statusSuccess: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    marginBottom: 12,
+  },
+  statusError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    marginBottom: 12,
+  },
   statusText: { flex: 1, marginLeft: 10, fontSize: 14, color: '#334155' },
   saveButton: { marginTop: 8 },
 });

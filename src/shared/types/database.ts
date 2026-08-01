@@ -263,7 +263,14 @@ export interface AIAdjustmentEvent {
   base_plan_id: string;
   triggered_by_completion_id: string | null;
   effective_from_date: string;
-  deviation_type: 'under_complete' | 'over_complete' | 'skipped' | 'replaced' | 'fatigue' | 'injury' | 'diet_mismatch';
+  deviation_type:
+    | 'under_complete'
+    | 'over_complete'
+    | 'skipped'
+    | 'replaced'
+    | 'fatigue'
+    | 'injury'
+    | 'diet_mismatch';
   severity_level: 0 | 1 | 2 | 3;
   change_scope: 'none' | 'next_3_days' | 'remaining_week' | 'remaining_block';
   summary_text: string | null;

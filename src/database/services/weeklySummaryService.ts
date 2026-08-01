@@ -2,11 +2,12 @@ import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 import { WeeklySummary } from '../../shared/types/database';
 
-
 export class WeeklySummaryService {
   constructor(private db: SQLite.SQLiteDatabase) {}
 
-  async create(data: Omit<WeeklySummary, 'id' | 'created_at' | 'updated_at'>): Promise<WeeklySummary> {
+  async create(
+    data: Omit<WeeklySummary, 'id' | 'created_at' | 'updated_at'>
+  ): Promise<WeeklySummary> {
     const id = generateId();
     const now = new Date().toISOString();
 
@@ -17,11 +18,28 @@ export class WeeklySummaryService {
         issues_json, useful_for_future_planning_json, raw_summary_text, structured_summary_json,
         created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, data.user_id, data.week_start_date, data.week_end_date, data.source_window_start,
-       data.source_window_end, data.summary_schema_version, data.model_name, data.workout_completion_ratio,
-       data.run_completion_ratio, data.calorie_alignment_ratio, data.water_alignment_ratio,
-       data.weight_change_kg, data.run_distance_change_km, data.issues_json,
-       data.useful_for_future_planning_json, data.raw_summary_text, data.structured_summary_json, now, now]
+      [
+        id,
+        data.user_id,
+        data.week_start_date,
+        data.week_end_date,
+        data.source_window_start,
+        data.source_window_end,
+        data.summary_schema_version,
+        data.model_name,
+        data.workout_completion_ratio,
+        data.run_completion_ratio,
+        data.calorie_alignment_ratio,
+        data.water_alignment_ratio,
+        data.weight_change_kg,
+        data.run_distance_change_km,
+        data.issues_json,
+        data.useful_for_future_planning_json,
+        data.raw_summary_text,
+        data.structured_summary_json,
+        now,
+        now,
+      ]
     );
 
     return { ...data, id, created_at: now, updated_at: now };

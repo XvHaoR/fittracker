@@ -1,7 +1,6 @@
 import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 
-
 interface DailyMetricCacheRow {
   id: string;
   metric_date: string;
@@ -25,18 +24,23 @@ export class DailyMetricCacheService {
     return result;
   }
 
-  async upsert(date: string, data: {
-    total_water_ml?: number;
-    total_calories_kcal?: number;
-    workouts_completed_count?: number;
-    run_distance_km?: number;
-    latest_weight_kg?: number;
-  }): Promise<void> {
+  async upsert(
+    date: string,
+    data: {
+      total_water_ml?: number;
+      total_calories_kcal?: number;
+      workouts_completed_count?: number;
+      run_distance_km?: number;
+      latest_weight_kg?: number;
+    }
+  ): Promise<void> {
     const now = new Date().toISOString();
     const existing = await this.get(date);
 
     if (existing) {
-      const fields = Object.keys(data).map(key => `${key} = ?`).join(', ');
+      const fields = Object.keys(data)
+        .map(key => `${key} = ?`)
+        .join(', ');
       const values = Object.values(data);
       await this.db.runAsync(
         `UPDATE daily_metric_cache SET ${fields}, updated_at = ? WHERE metric_date = ?`,
@@ -48,9 +52,17 @@ export class DailyMetricCacheService {
         `INSERT INTO daily_metric_cache (id, metric_date, total_water_ml, total_calories_kcal,
           workouts_completed_count, run_distance_km, latest_weight_kg, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, date, data.total_water_ml || null, data.total_calories_kcal || null,
-         data.workouts_completed_count || null, data.run_distance_km || null,
-         data.latest_weight_kg || null, now, now]
+        [
+          id,
+          date,
+          data.total_water_ml || null,
+          data.total_calories_kcal || null,
+          data.workouts_completed_count || null,
+          data.run_distance_km || null,
+          data.latest_weight_kg || null,
+          now,
+          now,
+        ]
       );
     }
   }

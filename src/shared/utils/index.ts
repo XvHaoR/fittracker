@@ -30,8 +30,58 @@ export function formatDisplayTime(dateString: string): string {
   });
 }
 
+export function formatLocalDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function getToday(): string {
-  return formatDate(new Date());
+  return formatLocalDate(new Date());
+}
+
+/** Convert a local YYYY-MM-DD day into UTC ISO bounds for querying stored UTC timestamps. */
+export function getLocalDayRangeUTC(dateStr: string): { start: string; end: string } {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const startLocal = new Date(y, m - 1, d, 0, 0, 0, 0);
+  const endLocal = new Date(y, m - 1, d, 23, 59, 59, 999);
+  return { start: startLocal.toISOString(), end: endLocal.toISOString() };
+}
+
+/** Shift a YYYY-MM-DD date by whole days, independent of the host timezone. */
+export function shiftDateStr(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d + deltaDays);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function startOfWeekDateStr(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
+  const day = dt.getUTCDay();
+  const delta = day === 0 ? -6 : 1 - day;
+  return shiftDateStr(dateStr, delta);
+}
+
+export function endOfWeekDateStr(dateStr: string): string {
+  return shiftDateStr(startOfWeekDateStr(dateStr), 6);
+}
+
+/** Inclusive list of consecutive YYYY-MM-DD dates from fromDate to toDate. */
+export function eachDateBetween(fromDate: string, toDate: string): string[] {
+  const result: string[] = [];
+  let cur = fromDate;
+  while (cur <= toDate) {
+    result.push(cur);
+    cur = shiftDateStr(cur, 1);
+  }
+  return result;
 }
 
 export function getStartOfWeek(date: Date = new Date()): Date {
@@ -119,9 +169,9 @@ export function calculateTDEE(bmr: number, activityLevel: number): number {
 }
 
 export function generateId(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.random() * 16 | 0;
-    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
 }

@@ -18,11 +18,14 @@ export interface AISettings {
   modelName: string;
 }
 
-export const PROVIDERS: Record<AIProvider, { name: string; baseUrl: string; model: string; supportsImage: boolean }> = {
+export const PROVIDERS: Record<
+  AIProvider,
+  { name: string; baseUrl: string; model: string; supportsImage: boolean }
+> = {
   kimi: {
     name: 'Kimi',
     baseUrl: 'https://api.moonshot.cn/v1',
-    model: 'kimi-k2.5',
+    model: 'kimi-k2.6',
     supportsImage: true,
   },
   mimo: {
@@ -63,11 +66,11 @@ export interface ImageAnalysisResult {
 }
 
 interface ChatCompletionResponse {
-  choices?: Array<{
+  choices?: {
     message?: {
       content?: string;
     };
-  }>;
+  }[];
 }
 
 export class AIService {
@@ -99,16 +102,12 @@ export class AIService {
     return await SecureStore.getItemAsync(API_KEY_STORAGE_KEY);
   }
 
-  supportsImage(): boolean {
-    return false;
-  }
-
-  async testConnection(): Promise<boolean> {
+  async testConnection(): Promise<{ ok: boolean; error?: string }> {
     const settings = await this.getSettings();
     const apiKey = await this.getApiKey();
 
     if (!settings || !apiKey) {
-      return false;
+      return { ok: false, error: '未配置 AI 设置或 API Key。' };
     }
 
     try {
@@ -126,9 +125,10 @@ export class AIService {
         AI_TEST_TIMEOUT_MS
       );
 
-      return quickCheck.trim().length > 0;
-    } catch {
-      return false;
+      const ok = quickCheck.trim().length > 0;
+      return { ok, error: ok ? undefined : 'AI 返回了空响应。' };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || '连接失败。' };
     }
   }
 
@@ -142,7 +142,9 @@ export class AIService {
 
     const providerConfig = PROVIDERS[settings.provider];
     if (!providerConfig.supportsImage) {
-      throw new Error(`${providerConfig.name} does not support image analysis. Switch to a multimodal provider.`);
+      throw new Error(
+        `${providerConfig.name} does not support image analysis. Switch to a multimodal provider.`
+      );
     }
 
     const imageUrl = `data:image/jpeg;base64,${base64Image}`;
@@ -294,7 +296,7 @@ ${request.currentPlan ? `当前计划：${JSON.stringify(request.currentPlan, nu
       throw new Error(`AI request failed (${response.status}): ${this.truncateError(errorText)}`);
     }
 
-    const data = await response.json() as ChatCompletionResponse;
+    const data = (await response.json()) as ChatCompletionResponse;
     const content = data.choices?.[0]?.message?.content;
     if (!content || !content.trim()) {
       throw new Error('AI returned an empty response.');
@@ -303,7 +305,11 @@ ${request.currentPlan ? `当前计划：${JSON.stringify(request.currentPlan, nu
     return content;
   }
 
-  private async fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
+  private async fetchWithTimeout(
+    url: string,
+    options: RequestInit,
+    timeoutMs: number
+  ): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 

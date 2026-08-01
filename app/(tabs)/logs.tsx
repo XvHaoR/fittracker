@@ -1,9 +1,28 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { getServices } from '../../src/database/services';
 import { getToday } from '../../src/shared/utils';
+import {
+  DEFAULT_CALORIE_GOAL,
+  DEFAULT_PROTEIN_GOAL_G,
+  DEFAULT_WATER_GOAL_ML,
+} from '../../src/shared/constants';
+import { NutritionTargets, resolveNutritionTargets } from '../../src/shared/utils/goals';
+
+const DEFAULT_NUTRITION: NutritionTargets = {
+  calorieGoal: DEFAULT_CALORIE_GOAL,
+  waterGoal: DEFAULT_WATER_GOAL_ML,
+  proteinGoal: DEFAULT_PROTEIN_GOAL_G,
+};
 
 export default function LogsScreen() {
   const router = useRouter();
@@ -13,6 +32,7 @@ export default function LogsScreen() {
   const [mealCount, setMealCount] = useState(0);
   const [waterCount, setWaterCount] = useState(0);
   const [workoutCount, setWorkoutCount] = useState(0);
+  const [nutrition, setNutrition] = useState<NutritionTargets>(DEFAULT_NUTRITION);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
@@ -28,13 +48,15 @@ export default function LogsScreen() {
       const profile = await services.userProfile.ensurePrimaryProfile();
       const today = getToday();
 
-      const [calorieTotal, waterTotal, meals, waterEntries, completions] = await Promise.all([
-        services.foodEntry.getTotalCaloriesByDate(profile.id, today),
-        services.waterEntry.getTotalByDate(profile.id, today),
-        services.foodEntry.getByDate(profile.id, today),
-        services.waterEntry.getByDate(profile.id, today),
-        services.getWorkoutCompletionCount(profile.id, today),
-      ]);
+      const [calorieTotal, waterTotal, meals, waterEntries, completions, goalProfile] =
+        await Promise.all([
+          services.foodEntry.getTotalCaloriesByDate(profile.id, today),
+          services.waterEntry.getTotalByDate(profile.id, today),
+          services.foodEntry.getByDate(profile.id, today),
+          services.waterEntry.getByDate(profile.id, today),
+          services.getWorkoutCompletionCount(profile.id, today),
+          services.goalProfile.getActive(profile.id),
+        ]);
 
       setCalories(calorieTotal);
       setWater(waterTotal);
@@ -42,16 +64,35 @@ export default function LogsScreen() {
       setWaterCount(waterEntries.length);
       setWorkoutCount(completions);
       setProtein(meals.reduce((sum: number, meal: any) => sum + (meal.protein_g || 0), 0));
+      setNutrition(resolveNutritionTargets(goalProfile));
     } finally {
       setLoading(false);
     }
   }
 
   const categories = [
-    { name: '饮食', icon: 'restaurant-outline', count: mealCount, color: '#F59E0B', route: '/logs/meals' },
-    { name: '饮水', icon: 'water-outline', count: waterCount, color: '#2563EB', route: '/logs/water' },
+    {
+      name: '饮食',
+      icon: 'restaurant-outline',
+      count: mealCount,
+      color: '#F59E0B',
+      route: '/logs/meals',
+    },
+    {
+      name: '饮水',
+      icon: 'water-outline',
+      count: waterCount,
+      color: '#2563EB',
+      route: '/logs/water',
+    },
     { name: '体重', icon: 'scale-outline', count: 0, color: '#8B5CF6', route: '/profile' },
-    { name: '训练', icon: 'fitness-outline', count: workoutCount, color: '#10B981', route: '/(tabs)/plan' },
+    {
+      name: '训练',
+      icon: 'fitness-outline',
+      count: workoutCount,
+      color: '#10B981',
+      route: '/(tabs)/plan',
+    },
   ];
 
   if (loading) {
@@ -74,15 +115,21 @@ export default function LogsScreen() {
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>热量</Text>
-            <Text style={styles.summaryValue}>{Math.round(calories)} / 2000 kcal</Text>
+            <Text style={styles.summaryValue}>
+              {Math.round(calories)} / {nutrition.calorieGoal} kcal
+            </Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>饮水</Text>
-            <Text style={styles.summaryValue}>{Math.round(water)} / 2500 ml</Text>
+            <Text style={styles.summaryValue}>
+              {Math.round(water)} / {nutrition.waterGoal} ml
+            </Text>
           </View>
           <View style={styles.summaryRowLast}>
             <Text style={styles.summaryLabel}>蛋白质</Text>
-            <Text style={styles.summaryValue}>{Math.round(protein)} / 150 g</Text>
+            <Text style={styles.summaryValue}>
+              {Math.round(protein)} / {nutrition.proteinGoal} g
+            </Text>
           </View>
         </View>
 

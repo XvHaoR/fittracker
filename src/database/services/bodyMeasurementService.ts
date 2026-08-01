@@ -2,11 +2,12 @@ import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 import { BodyMeasurementEntry } from '../../shared/types/database';
 
-
 export class BodyMeasurementService {
   constructor(private db: SQLite.SQLiteDatabase) {}
 
-  async create(data: Omit<BodyMeasurementEntry, 'id' | 'created_at' | 'updated_at'>): Promise<BodyMeasurementEntry> {
+  async create(
+    data: Omit<BodyMeasurementEntry, 'id' | 'created_at' | 'updated_at'>
+  ): Promise<BodyMeasurementEntry> {
     const id = generateId();
     const now = new Date().toISOString();
 
@@ -14,8 +15,23 @@ export class BodyMeasurementService {
       `INSERT INTO body_measurement_entry (id, user_id, measured_at, waist_cm, chest_cm, hip_cm, arm_cm, thigh_cm,
         calf_cm, neck_cm, body_fat_pct, source_type, note, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, data.user_id, data.measured_at, data.waist_cm, data.chest_cm, data.hip_cm, data.arm_cm,
-       data.thigh_cm, data.calf_cm, data.neck_cm, data.body_fat_pct, data.source_type, data.note, now, now]
+      [
+        id,
+        data.user_id,
+        data.measured_at,
+        data.waist_cm,
+        data.chest_cm,
+        data.hip_cm,
+        data.arm_cm,
+        data.thigh_cm,
+        data.calf_cm,
+        data.neck_cm,
+        data.body_fat_pct,
+        data.source_type,
+        data.note,
+        now,
+        now,
+      ]
     );
 
     return { ...data, id, created_at: now, updated_at: now };
@@ -37,9 +53,14 @@ export class BodyMeasurementService {
     return result;
   }
 
-  async update(id: string, data: Partial<Omit<BodyMeasurementEntry, 'id' | 'created_at'>>): Promise<void> {
+  async update(
+    id: string,
+    data: Partial<Omit<BodyMeasurementEntry, 'id' | 'created_at'>>
+  ): Promise<void> {
     const now = new Date().toISOString();
-    const fields = Object.keys(data).map(key => `${key} = ?`).join(', ');
+    const fields = Object.keys(data)
+      .map(key => `${key} = ?`)
+      .join(', ');
     const values = Object.values(data);
 
     await this.db.runAsync(

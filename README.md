@@ -13,8 +13,8 @@ FitTracker 是一个本地优先的 AI 健身 App，基于 Expo、React Native�
 
 这个项目的核心不是把 AI 当成噱头，而是把 AI 放在一个完整闭环里：
 
-1. 生成训练计划  
-2. 记录真实完成情况  
+1. 生成训练计划
+2. 记录真实完成情况
 3. 用真实反馈推动下一轮调整
 
 **English**
@@ -24,8 +24,8 @@ The goal is simple: less subscription-first product design, more practical tooli
 
 The app treats AI as part of a real feedback loop:
 
-1. generate a plan  
-2. log what actually happened  
+1. generate a plan
+2. log what actually happened
 3. use real data to improve the next plan
 
 ## Highlights / 亮点
@@ -40,6 +40,10 @@ The app treats AI as part of a real feedback loop:
   支持手动记录、拍照识别、相册识别
 - Running tracking with time, distance, pace, and route points  
   支持跑步时间、距离、配速和轨迹点记录
+- Automatic e1RM / PR / volume stats with trend charts  
+  自动估算 e1RM、识别个人纪录（重量/容量/1RM）、统计训练容量与趋势图
+- Progressive overload suggestions and workout streaks  
+  渐进超负荷建议与连续打卡统计
 - Local-first data storage with secure local API key handling  
   数据本地优先，API Key 使用本地安全存储
 
@@ -63,6 +67,15 @@ FitTracker takes a different approach: keep user data local, use AI as a plannin
 - day detail and check-in / 单日详情与打卡
 - exercise-level completion logging / 动作级完成记录
 - local fallback plan when AI fails / AI 失败时自动回退本地详细计划
+
+### Stats / 统计
+
+- dedicated 6th tab / 独立「统计」Tab
+- e1RM estimation (Epley) and automatic PR detection / e1RM 估算与自动 PR 识别
+- weekly / monthly training volume / 周/月训练容量
+- per-exercise history with SVG trend charts / 逐动作历史与趋势图
+- progressive overload suggestions / 渐进超负荷建议
+- workout streak / 连续打卡统计
 
 ### Nutrition / 饮食
 
@@ -186,6 +199,27 @@ cd android
 .\gradlew.bat assembleRelease
 ```
 
+### Quality Gates / 质量检查
+
+```bash
+npm run typecheck   # TypeScript 严格检查
+npm run lint        # ESLint
+npm test            # Jest 单元测试（日期工具与统计引擎）
+npm run format:check # Prettier 格式检查
+```
+
+## Stats Engine / 统计引擎
+
+FitTracker 根据打卡记录自动计算训练数据，无需手动标记：
+
+- **e1RM**：Epley 公式 `重量 × (1 + 次数/30)`，仅对 1–15 次力量动作估算
+- **PR 自动识别**：重量、预估 1RM、训练容量，超过历史最佳时自动弹出「新纪录」
+- **训练容量**：`重量 × 次数 × 组数`，按日 / 周 / 月聚合
+- **渐进超负荷**：上次达到计划次数上限时，建议下次 +2.5kg 或 +5%
+- **连续打卡**：训练或跑步完成日连续天数
+
+纯计算逻辑位于 `src/shared/stats/`，全部有单元测试覆盖。
+
 ## AI Integration / AI 接入说明
 
 FitTracker uses OpenAI-compatible `chat/completions` style APIs through configurable provider settings.  
@@ -237,11 +271,11 @@ API Key 使用 `expo-secure-store` 本地安全存储；
 
 ## Roadmap / 后续计划
 
-- better AI adjustment based on completion history
-- clearer weekly summary and plan history review
-- stronger map rendering for running routes
-- better nutrition parsing and confirmation UX
-- more robust AI diagnostics and validation
+- better AI adjustment based on completion history / 基于完成历史的 AI 计划动态调整
+- plan history review and clearer weekly summary / 计划历史回顾与更清晰的周报
+- stronger map rendering for running routes / 跑步轨迹地图渲染
+- better nutrition parsing and confirmation UX / 更好的营养解析与确认体验
+- more robust AI diagnostics and validation / 更完善的 AI 诊断与校验
 
 ## License
 

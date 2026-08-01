@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { getLocalDayRangeUTC } from '../../shared/utils';
 import { UserProfileService } from './userProfileService';
 import { GoalProfileService } from './goalProfileService';
 import { BodyBaselineService } from './bodyBaselineService';
@@ -15,6 +16,7 @@ import { AIService } from './aiService';
 import { AIAdjustmentEventService } from './aiAdjustmentEventService';
 import { WeeklySummaryService } from './weeklySummaryService';
 import { DailyMetricCacheService } from './dailyMetricCacheService';
+import { ExerciseStatsService } from './exerciseStatsService';
 
 export class DatabaseServices {
   private db: SQLite.SQLiteDatabase;
@@ -34,6 +36,7 @@ export class DatabaseServices {
   public aiAdjustmentEvent: AIAdjustmentEventService;
   public weeklySummary: WeeklySummaryService;
   public dailyMetricCache: DailyMetricCacheService;
+  public exerciseStats: ExerciseStatsService;
 
   constructor(db: SQLite.SQLiteDatabase) {
     this.db = db;
@@ -53,15 +56,15 @@ export class DatabaseServices {
     this.aiAdjustmentEvent = new AIAdjustmentEventService(db);
     this.weeklySummary = new WeeklySummaryService(db);
     this.dailyMetricCache = new DailyMetricCacheService(db);
+    this.exerciseStats = new ExerciseStatsService(db);
   }
 
   async getWorkoutCompletionCount(userId: string, date: string): Promise<number> {
-    const startOfDay = `${date}T00:00:00.000Z`;
-    const endOfDay = `${date}T23:59:59.999Z`;
-    const result = await this.db.getFirstAsync(
+    const { start, end } = getLocalDayRangeUTC(date);
+    const result = (await this.db.getFirstAsync(
       'SELECT COUNT(*) as count FROM workout_completion WHERE user_id = ? AND completed_date >= ? AND completed_date <= ?',
-      [userId, startOfDay, endOfDay]
-    ) as { count: number } | null;
+      [userId, start, end]
+    )) as { count: number } | null;
     return result?.count || 0;
   }
 
@@ -72,11 +75,11 @@ export class DatabaseServices {
     monday.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
     monday.setHours(0, 0, 0, 0);
 
-    const result = await this.db.getFirstAsync(
+    const result = (await this.db.getFirstAsync(
       `SELECT COUNT(*) as count, COALESCE(SUM(distance_km), 0) as totalDistance
        FROM run_session WHERE user_id = ? AND started_at >= ? AND session_status = 'completed'`,
       [userId, monday.toISOString()]
-    ) as { count: number; totalDistance: number } | null;
+    )) as { count: number; totalDistance: number } | null;
     return { count: result?.count || 0, totalDistance: result?.totalDistance || 0 };
   }
 }

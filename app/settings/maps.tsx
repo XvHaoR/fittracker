@@ -48,9 +48,14 @@ export default function MapsSettingsScreen() {
             autoCapitalize="none"
           />
           <Text style={styles.hint}>
-            当前先预留百度地图轨迹叠加接口。填入 AK 后，跑步页会显示接口已就绪，后续可直接接入地图组件或静态图。
+            当前先预留百度地图轨迹叠加接口。填入 AK
+            后，跑步页会显示接口已就绪，后续可直接接入地图组件或静态图。
           </Text>
-          <TouchableOpacity style={[styles.saveButton, saving && styles.saveButtonDisabled]} onPress={handleSave} disabled={saving}>
+          <TouchableOpacity
+            style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+            onPress={handleSave}
+            disabled={saving}
+          >
             <Text style={styles.saveButtonText}>{saving ? '保存中...' : '保存地图接口'}</Text>
           </TouchableOpacity>
         </Card>

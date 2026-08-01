@@ -17,11 +17,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { getServices } from '../../src/database/services';
 import { getToday } from '../../src/shared/utils';
 import { FoodEntry } from '../../src/shared/types/database';
+import { DEFAULT_CALORIE_GOAL } from '../../src/shared/constants';
+import { resolveNutritionTargets } from '../../src/shared/utils/goals';
 import { PROVIDERS } from '../../src/database/services/aiService';
+import { NumericWheel } from '../../src/shared/components/InputControls';
 
-const CALORIE_GOAL = 2000;
-
-const MEAL_OPTIONS: Array<{ value: FoodEntry['meal_type']; label: string }> = [
+const MEAL_OPTIONS: { value: FoodEntry['meal_type']; label: string }[] = [
   { value: 'breakfast', label: '早餐' },
   { value: 'lunch', label: '午餐' },
   { value: 'dinner', label: '晚餐' },
@@ -39,12 +40,13 @@ export default function MealsScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [mealType, setMealType] = useState<FoodEntry['meal_type']>('breakfast');
   const [mealName, setMealName] = useState('');
-  const [mealCalories, setMealCalories] = useState('');
-  const [mealProtein, setMealProtein] = useState('');
-  const [mealCarbs, setMealCarbs] = useState('');
-  const [mealFat, setMealFat] = useState('');
+  const [mealCalories, setMealCalories] = useState(0);
+  const [mealProtein, setMealProtein] = useState(0);
+  const [mealCarbs, setMealCarbs] = useState(0);
+  const [mealFat, setMealFat] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [calorieGoal, setCalorieGoal] = useState(DEFAULT_CALORIE_GOAL);
 
   useFocusEffect(
     useCallback(() => {
@@ -58,13 +60,15 @@ export default function MealsScreen() {
       const services = getServices();
       const profile = await services.userProfile.ensurePrimaryProfile();
       const today = getToday();
-      const [mealsData, calories] = await Promise.all([
+      const [mealsData, calories, goalProfile] = await Promise.all([
         services.foodEntry.getByDate(profile.id, today),
         services.foodEntry.getTotalCaloriesByDate(profile.id, today),
+        services.goalProfile.getActive(profile.id),
       ]);
 
       setMeals(mealsData);
       setTotalCalories(calories);
+      setCalorieGoal(resolveNutritionTargets(goalProfile).calorieGoal);
       setTotalProtein(mealsData.reduce((sum, meal) => sum + (meal.protein_g || 0), 0));
       setTotalCarbs(mealsData.reduce((sum, meal) => sum + (meal.carbs_g || 0), 0));
       setTotalFat(mealsData.reduce((sum, meal) => sum + (meal.fat_g || 0), 0));
@@ -78,10 +82,10 @@ export default function MealsScreen() {
   function resetMealForm() {
     setMealType('breakfast');
     setMealName('');
-    setMealCalories('');
-    setMealProtein('');
-    setMealCarbs('');
-    setMealFat('');
+    setMealCalories(0);
+    setMealProtein(0);
+    setMealCarbs(0);
+    setMealFat(0);
     setPhotoUri(null);
   }
 
@@ -101,13 +105,17 @@ export default function MealsScreen() {
 
     const provider = PROVIDERS[settings.provider];
     if (!provider.supportsImage) {
-      Alert.alert('当前服务不支持图片识别', `${provider.name} 当前不支持食物图片识别，请切换到支持多模态的模型。`);
+      Alert.alert(
+        '当前服务不支持图片识别',
+        `${provider.name} 当前不支持食物图片识别，请切换到支持多模态的模型。`
+      );
       return;
     }
 
-    const permission = source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert('没有权限', source === 'camera' ? '请允许相机权限。' : '请允许访问相册。');
@@ -121,9 +129,10 @@ export default function MealsScreen() {
       allowsEditing: false,
     };
 
-    const result = source === 'camera'
-      ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
+    const result =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
 
     if (result.canceled || !result.assets?.[0]?.base64) {
       return;
@@ -133,10 +142,10 @@ export default function MealsScreen() {
     try {
       const analysis = await services.ai.analyzeImage(result.assets[0].base64);
       setMealName(analysis.description || 'AI 识别餐食');
-      setMealCalories(analysis.calories?.toString() || '');
-      setMealProtein(analysis.protein?.toString() || '');
-      setMealCarbs(analysis.carbs?.toString() || '');
-      setMealFat(analysis.fat?.toString() || '');
+      setMealCalories(analysis.calories ?? 0);
+      setMealProtein(analysis.protein ?? 0);
+      setMealCarbs(analysis.carbs ?? 0);
+      setMealFat(analysis.fat ?? 0);
       setPhotoUri(result.assets[0].uri);
       setShowAddModal(true);
     } catch (error: any) {
@@ -147,7 +156,7 @@ export default function MealsScreen() {
   }
 
   async function handleAddMeal() {
-    if (!mealName.trim() && !mealCalories.trim()) {
+    if (!mealName.trim() && mealCalories <= 0) {
       Alert.alert('信息不完整', '至少填写食物名称或热量。');
       return;
     }
@@ -159,10 +168,10 @@ export default function MealsScreen() {
         user_id: profile.id,
         eaten_at: new Date().toISOString(),
         meal_type: mealType,
-        total_calories_kcal: parseNullableNumber(mealCalories),
-        protein_g: parseNullableNumber(mealProtein),
-        carbs_g: parseNullableNumber(mealCarbs),
-        fat_g: parseNullableNumber(mealFat),
+        total_calories_kcal: mealCalories > 0 ? mealCalories : null,
+        protein_g: mealProtein > 0 ? mealProtein : null,
+        carbs_g: mealCarbs > 0 ? mealCarbs : null,
+        fat_g: mealFat > 0 ? mealFat : null,
         source_type: photoUri ? 'ai_confirmed' : 'manual',
         note: mealName.trim() || null,
         photo_uri: photoUri,
@@ -216,10 +225,17 @@ export default function MealsScreen() {
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>今日热量</Text>
-            <Text style={styles.summaryValue}>{Math.round(totalCalories)} / {CALORIE_GOAL}</Text>
+            <Text style={styles.summaryValue}>
+              {Math.round(totalCalories)} / {calorieGoal}
+            </Text>
           </View>
           <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${Math.min((totalCalories / CALORIE_GOAL) * 100, 100)}%` }]} />
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${Math.min((totalCalories / calorieGoal) * 100, 100)}%` },
+              ]}
+            />
           </View>
           <View style={styles.macroRow}>
             <MacroItem label="蛋白质" value={`${Math.round(totalProtein)}g`} />
@@ -234,12 +250,24 @@ export default function MealsScreen() {
               <Ionicons name="add" size={22} color="#FFFFFF" />
               <Text style={styles.actionText}>手动添加</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionButton, styles.photoButton, analyzing && styles.actionDisabled]} onPress={() => pickAndAnalyzePhoto('camera')} disabled={analyzing}>
-              {analyzing ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="camera" size={22} color="#FFFFFF" />}
+            <TouchableOpacity
+              style={[styles.actionButton, styles.photoButton, analyzing && styles.actionDisabled]}
+              onPress={() => pickAndAnalyzePhoto('camera')}
+              disabled={analyzing}
+            >
+              {analyzing ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="camera" size={22} color="#FFFFFF" />
+              )}
               <Text style={styles.actionText}>拍照识别</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={[styles.libraryButton, analyzing && styles.actionDisabled]} onPress={() => pickAndAnalyzePhoto('library')} disabled={analyzing}>
+          <TouchableOpacity
+            style={[styles.libraryButton, analyzing && styles.actionDisabled]}
+            onPress={() => pickAndAnalyzePhoto('library')}
+            disabled={analyzing}
+          >
             <Ionicons name="images" size={20} color="#FFFFFF" />
             <Text style={styles.actionText}>从相册识别</Text>
           </TouchableOpacity>
@@ -248,7 +276,11 @@ export default function MealsScreen() {
         <Text style={styles.sectionTitle}>今天的饮食</Text>
         {meals.length > 0 ? (
           meals.map(meal => (
-            <TouchableOpacity key={meal.id} style={styles.mealCard} onLongPress={() => handleDeleteMeal(meal.id)}>
+            <TouchableOpacity
+              key={meal.id}
+              style={styles.mealCard}
+              onLongPress={() => handleDeleteMeal(meal.id)}
+            >
               <View style={styles.mealHeader}>
                 <View style={styles.mealInfo}>
                   <Text style={styles.mealType}>{formatMealType(meal.meal_type)}</Text>
@@ -260,7 +292,8 @@ export default function MealsScreen() {
               </View>
               {!!meal.note && <Text style={styles.mealNote}>{meal.note}</Text>}
               <Text style={styles.mealMacros}>
-                蛋白质 {Math.round(meal.protein_g || 0)}g · 碳水 {Math.round(meal.carbs_g || 0)}g · 脂肪 {Math.round(meal.fat_g || 0)}g
+                蛋白质 {Math.round(meal.protein_g || 0)}g · 碳水 {Math.round(meal.carbs_g || 0)}g ·
+                脂肪 {Math.round(meal.fat_g || 0)}g
               </Text>
               <Text style={styles.deleteHint}>长按可删除</Text>
             </TouchableOpacity>
@@ -277,7 +310,12 @@ export default function MealsScreen() {
       <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet">
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => { setShowAddModal(false); resetMealForm(); }}>
+            <TouchableOpacity
+              onPress={() => {
+                setShowAddModal(false);
+                resetMealForm();
+              }}
+            >
               <Text style={styles.modalCancel}>取消</Text>
             </TouchableOpacity>
             <Text style={styles.modalTitle}>{photoUri ? '确认识别结果' : '添加饮食'}</Text>
@@ -299,21 +337,66 @@ export default function MealsScreen() {
               {MEAL_OPTIONS.map(option => (
                 <TouchableOpacity
                   key={option.value}
-                  style={[styles.mealTypeButton, mealType === option.value && styles.mealTypeSelected]}
+                  style={[
+                    styles.mealTypeButton,
+                    mealType === option.value && styles.mealTypeSelected,
+                  ]}
                   onPress={() => setMealType(option.value)}
                 >
-                  <Text style={[styles.mealTypeText, mealType === option.value && styles.mealTypeTextSelected]}>
+                  <Text
+                    style={[
+                      styles.mealTypeText,
+                      mealType === option.value && styles.mealTypeTextSelected,
+                    ]}
+                  >
                     {option.label}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <Input label="食物描述" value={mealName} onChangeText={setMealName} placeholder="例如：鸡胸肉沙拉配米饭" />
-            <Input label="热量 (kcal)" value={mealCalories} onChangeText={setMealCalories} placeholder="500" keyboardType="numeric" />
-            <Input label="蛋白质 (g)" value={mealProtein} onChangeText={setMealProtein} placeholder="30" keyboardType="numeric" />
-            <Input label="碳水 (g)" value={mealCarbs} onChangeText={setMealCarbs} placeholder="60" keyboardType="numeric" />
-            <Input label="脂肪 (g)" value={mealFat} onChangeText={setMealFat} placeholder="15" keyboardType="numeric" />
+            <Input
+              label="食物描述"
+              value={mealName}
+              onChangeText={setMealName}
+              placeholder="例如：鸡胸肉沙拉配米饭"
+            />
+            <Text style={styles.inputLabel}>热量 (kcal)</Text>
+            <NumericWheel
+              value={mealCalories}
+              onChange={setMealCalories}
+              min={0}
+              max={6000}
+              step={50}
+              suffix="kcal"
+            />
+            <Text style={styles.inputLabel}>蛋白质 (g)</Text>
+            <NumericWheel
+              value={mealProtein}
+              onChange={setMealProtein}
+              min={0}
+              max={400}
+              step={5}
+              suffix="g"
+            />
+            <Text style={styles.inputLabel}>碳水 (g)</Text>
+            <NumericWheel
+              value={mealCarbs}
+              onChange={setMealCarbs}
+              min={0}
+              max={400}
+              step={5}
+              suffix="g"
+            />
+            <Text style={styles.inputLabel}>脂肪 (g)</Text>
+            <NumericWheel
+              value={mealFat}
+              onChange={setMealFat}
+              min={0}
+              max={200}
+              step={5}
+              suffix="g"
+            />
           </ScrollView>
         </View>
       </Modal>
@@ -358,11 +441,6 @@ function Input({
   );
 }
 
-function parseNullableNumber(value: string) {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function formatMealType(type: FoodEntry['meal_type']) {
   const labels: Record<FoodEntry['meal_type'], string> = {
     breakfast: '早餐',
@@ -381,12 +459,34 @@ function formatMealTime(dateString: string) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   center: { justifyContent: 'center', alignItems: 'center' },
-  header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20, backgroundColor: '#F59E0B', flexDirection: 'row', alignItems: 'center' },
+  header: {
+    paddingTop: 60,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    backgroundColor: '#F59E0B',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   backButton: { marginRight: 16 },
   title: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
   content: { padding: 20 },
-  summaryCard: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 16, marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  summaryCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
   summaryLabel: { fontSize: 16, color: '#6B7280' },
   summaryValue: { fontSize: 24, fontWeight: '700', color: '#F59E0B' },
   progressBar: { height: 8, backgroundColor: '#FEF3C7', borderRadius: 4, marginBottom: 16 },
@@ -397,13 +497,38 @@ const styles = StyleSheet.create({
   macroLabel: { fontSize: 12, color: '#6B7280', marginTop: 4 },
   actionsWrap: { marginBottom: 24 },
   actionsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  actionButton: { width: '48%', backgroundColor: '#F59E0B', padding: 16, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  actionButton: {
+    width: '48%',
+    backgroundColor: '#F59E0B',
+    padding: 16,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   photoButton: { backgroundColor: '#10B981' },
-  libraryButton: { backgroundColor: '#2563EB', padding: 16, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  libraryButton: {
+    backgroundColor: '#2563EB',
+    padding: 16,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   actionDisabled: { opacity: 0.7 },
   actionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', marginLeft: 8 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1F2937', marginBottom: 16 },
-  mealCard: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, marginBottom: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 1 },
+  mealCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
   mealHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   mealInfo: { flex: 1 },
   mealType: { fontSize: 16, fontWeight: '700', color: '#1F2937' },
@@ -414,9 +539,24 @@ const styles = StyleSheet.create({
   deleteHint: { fontSize: 11, color: '#D1D5DB', marginTop: 8, textAlign: 'right' },
   emptyCard: { backgroundColor: '#FFFFFF', padding: 40, borderRadius: 12, alignItems: 'center' },
   emptyText: { fontSize: 16, color: '#374151', marginTop: 12, fontWeight: '600' },
-  emptySubtext: { fontSize: 13, color: '#9CA3AF', marginTop: 8, textAlign: 'center', lineHeight: 18 },
+  emptySubtext: {
+    fontSize: 13,
+    color: '#9CA3AF',
+    marginTop: 8,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
   modalContainer: { flex: 1, backgroundColor: '#F9FAFB' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 60, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    paddingTop: 60,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
   modalCancel: { fontSize: 16, color: '#6B7280' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#1F2937' },
   modalSave: { fontSize: 16, fontWeight: '700', color: '#3B82F6' },
@@ -426,9 +566,26 @@ const styles = StyleSheet.create({
   photoLabel: { marginTop: 10, fontSize: 13, color: '#6B7280', lineHeight: 20 },
   inputLabel: { fontSize: 14, color: '#6B7280', marginBottom: 8, marginTop: 12, fontWeight: '500' },
   mealTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 6 },
-  mealTypeButton: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, backgroundColor: '#E5E7EB' },
+  mealTypeButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: '#E5E7EB',
+  },
   mealTypeSelected: { backgroundColor: '#F59E0B' },
   mealTypeText: { color: '#4B5563', fontWeight: '600' },
   mealTypeTextSelected: { color: '#FFFFFF' },
-  input: { backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 12, minHeight: 52, borderRadius: 12, fontSize: 16, lineHeight: 20, borderWidth: 1, borderColor: '#E5E7EB', color: '#111827', textAlignVertical: 'center' },
+  input: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 52,
+    borderRadius: 12,
+    fontSize: 16,
+    lineHeight: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    color: '#111827',
+    textAlignVertical: 'center',
+  },
 });

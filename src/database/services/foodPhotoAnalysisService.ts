@@ -2,11 +2,12 @@ import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 import { FoodPhotoAnalysis } from '../../shared/types/database';
 
-
 export class FoodPhotoAnalysisService {
   constructor(private db: SQLite.SQLiteDatabase) {}
 
-  async create(data: Omit<FoodPhotoAnalysis, 'id' | 'created_at' | 'updated_at'>): Promise<FoodPhotoAnalysis> {
+  async create(
+    data: Omit<FoodPhotoAnalysis, 'id' | 'created_at' | 'updated_at'>
+  ): Promise<FoodPhotoAnalysis> {
     const id = generateId();
     const now = new Date().toISOString();
 
@@ -15,9 +16,21 @@ export class FoodPhotoAnalysisService {
         raw_response_text, parsed_result_json, confidence, uncertainties_json, linked_food_entry_id,
         created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, data.user_id, data.analyzed_at, data.photo_uri, data.model_name, data.analysis_status,
-       data.raw_response_text, data.parsed_result_json, data.confidence, data.uncertainties_json,
-       data.linked_food_entry_id, now, now]
+      [
+        id,
+        data.user_id,
+        data.analyzed_at,
+        data.photo_uri,
+        data.model_name,
+        data.analysis_status,
+        data.raw_response_text,
+        data.parsed_result_json,
+        data.confidence,
+        data.uncertainties_json,
+        data.linked_food_entry_id,
+        now,
+        now,
+      ]
     );
 
     return { ...data, id, created_at: now, updated_at: now };
@@ -52,7 +65,11 @@ export class FoodPhotoAnalysisService {
     return result;
   }
 
-  async updateStatus(id: string, status: FoodPhotoAnalysis['analysis_status'], linkedFoodEntryId?: string): Promise<void> {
+  async updateStatus(
+    id: string,
+    status: FoodPhotoAnalysis['analysis_status'],
+    linkedFoodEntryId?: string
+  ): Promise<void> {
     const now = new Date().toISOString();
     await this.db.runAsync(
       'UPDATE food_photo_analysis SET analysis_status = ?, linked_food_entry_id = ?, updated_at = ? WHERE id = ?',

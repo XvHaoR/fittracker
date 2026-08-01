@@ -1,7 +1,14 @@
 import React from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, StyleProp, ViewStyle, TextStyle
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  StyleProp,
+  ViewStyle,
+  TextStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -26,7 +33,12 @@ interface HeaderProps {
   rightElement?: React.ReactNode;
 }
 
-export function Header({ title, color = COLORS.primary, showBack = false, rightElement }: HeaderProps) {
+export function Header({
+  title,
+  color = COLORS.primary,
+  showBack = false,
+  rightElement,
+}: HeaderProps) {
   const router = useRouter();
 
   return (
@@ -124,8 +136,15 @@ interface InputFieldProps {
 }
 
 export function InputField({
-  label, value, onChangeText, placeholder, keyboardType = 'default',
-  secureTextEntry, multiline, numberOfLines, autoCapitalize,
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType = 'default',
+  secureTextEntry,
+  multiline,
+  numberOfLines,
+  autoCapitalize,
 }: InputFieldProps) {
   return (
     <View style={inputStyles.container}>
@@ -183,7 +202,10 @@ interface LoadingIndicatorProps {
   size?: 'small' | 'large';
 }
 
-export function LoadingIndicator({ color = COLORS.primary, size = 'large' }: LoadingIndicatorProps) {
+export function LoadingIndicator({
+  color = COLORS.primary,
+  size = 'large',
+}: LoadingIndicatorProps) {
   return (
     <View style={loadingStyles.container}>
       <ActivityIndicator size={size} color={color} />
@@ -258,7 +280,12 @@ export function ProgressBar({ progress, color = COLORS.primary, height = 8 }: Pr
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
   return (
     <View style={[progressStyles.track, { height }]}>
-      <View style={[progressStyles.fill, { width: `${clampedProgress}%`, backgroundColor: color, height }]} />
+      <View
+        style={[
+          progressStyles.fill,
+          { width: `${clampedProgress}%`, backgroundColor: color, height },
+        ]}
+      />
     </View>
   );
 }
@@ -284,7 +311,15 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function Button({ title, onPress, variant = 'primary', icon, disabled, loading, style }: ButtonProps) {
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  icon,
+  disabled,
+  loading,
+  style,
+}: ButtonProps) {
   const bgColors: Record<string, string> = {
     primary: COLORS.primary,
     secondary: COLORS.secondary,
@@ -392,7 +427,7 @@ interface OptionSelectorProps {
 export function OptionSelector({ options, selected, onSelect }: OptionSelectorProps) {
   return (
     <View style={optionStyles.row}>
-      {options.map((opt) => (
+      {options.map(opt => (
         <TouchableOpacity
           key={opt.value}
           style={[optionStyles.option, selected === opt.value && optionStyles.selected]}
@@ -445,7 +480,15 @@ interface ListItemProps {
   onLongPress?: () => void;
 }
 
-export function ListItem({ icon, iconColor = COLORS.primary, title, subtitle, right, onPress, onLongPress }: ListItemProps) {
+export function ListItem({
+  icon,
+  iconColor = COLORS.primary,
+  title,
+  subtitle,
+  right,
+  onPress,
+  onLongPress,
+}: ListItemProps) {
   const Wrapper = onPress || onLongPress ? TouchableOpacity : View;
 
   return (
@@ -464,11 +507,7 @@ export function ListItem({ icon, iconColor = COLORS.primary, title, subtitle, ri
         <Text style={listItemStyles.title}>{title}</Text>
         {subtitle && <Text style={listItemStyles.subtitle}>{subtitle}</Text>}
       </View>
-      {typeof right === 'string' ? (
-        <Text style={listItemStyles.rightText}>{right}</Text>
-      ) : (
-        right
-      )}
+      {typeof right === 'string' ? <Text style={listItemStyles.rightText}>{right}</Text> : right}
       {(onPress || onLongPress) && (
         <Ionicons name="chevron-forward" size={20} color="#9CA3AF" style={{ marginLeft: 8 }} />
       )}

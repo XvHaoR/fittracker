@@ -1,7 +1,6 @@
-import { generateId } from '../../shared/utils';
+import { generateId, getLocalDayRangeUTC } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 import { WaterEntry } from '../../shared/types/database';
-
 
 export class WaterEntryService {
   constructor(private db: SQLite.SQLiteDatabase) {}
@@ -20,23 +19,21 @@ export class WaterEntryService {
   }
 
   async getByDate(userId: string, date: string): Promise<WaterEntry[]> {
-    const startOfDay = `${date}T00:00:00.000Z`;
-    const endOfDay = `${date}T23:59:59.999Z`;
+    const { start, end } = getLocalDayRangeUTC(date);
 
     const result = await this.db.getAllAsync<WaterEntry>(
       'SELECT * FROM water_entry WHERE user_id = ? AND logged_at >= ? AND logged_at <= ? ORDER BY logged_at DESC',
-      [userId, startOfDay, endOfDay]
+      [userId, start, end]
     );
     return result;
   }
 
   async getTotalByDate(userId: string, date: string): Promise<number> {
-    const startOfDay = `${date}T00:00:00.000Z`;
-    const endOfDay = `${date}T23:59:59.999Z`;
+    const { start, end } = getLocalDayRangeUTC(date);
 
     const result = await this.db.getFirstAsync<{ total: number }>(
       'SELECT COALESCE(SUM(amount_ml), 0) as total FROM water_entry WHERE user_id = ? AND logged_at >= ? AND logged_at <= ?',
-      [userId, startOfDay, endOfDay]
+      [userId, start, end]
     );
     return result?.total || 0;
   }

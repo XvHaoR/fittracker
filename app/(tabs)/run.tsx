@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
@@ -17,7 +25,6 @@ export default function RunScreen() {
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [distance, setDistance] = useState(0);
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [baiduMapApiKey, setBaiduMapApiKey] = useState<string | null>(null);
 
@@ -31,6 +38,22 @@ export default function RunScreen() {
   const sessionStartMsRef = useRef<number | null>(null);
   const pausedDurationMsRef = useRef(0);
   const pauseStartedMsRef = useRef<number | null>(null);
+
+  const computeElapsedSeconds = useCallback(() => {
+    if (!sessionStartMsRef.current) {
+      return 0;
+    }
+
+    const now = Date.now();
+    const pausedMs =
+      pausedDurationMsRef.current +
+      (pauseStartedMsRef.current ? now - pauseStartedMsRef.current : 0);
+    return Math.max(0, Math.floor((now - sessionStartMsRef.current - pausedMs) / 1000));
+  }, []);
+
+  const syncElapsedTime = useCallback(() => {
+    setElapsedTime(computeElapsedSeconds());
+  }, [computeElapsedSeconds]);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,13 +74,18 @@ export default function RunScreen() {
       stopRefreshTimer();
       stopLocationTracking();
     };
-  }, []);
+  }, [syncElapsedTime]);
 
   async function loadContext() {
     setLoading(true);
     try {
       const services = getServices();
       const profile = await services.userProfile.ensurePrimaryProfile();
+      try {
+        await services.runSession.interruptStaleActiveRuns(profile.id);
+      } catch {
+        // Stale-session recovery must never break the run tab.
+      }
       const [history, stats, mapKey] = await Promise.all([
         services.runSession.getHistory(profile.id, 5),
         services.getRunStatsThisWeek(profile.id),
@@ -88,22 +116,6 @@ export default function RunScreen() {
     refreshTimerRef.current = setInterval(() => {
       syncElapsedTime();
     }, 1000);
-  }
-
-  function computeElapsedSeconds() {
-    if (!sessionStartMsRef.current) {
-      return 0;
-    }
-
-    const now = Date.now();
-    const pausedMs =
-      pausedDurationMsRef.current +
-      (pauseStartedMsRef.current ? now - pauseStartedMsRef.current : 0);
-    return Math.max(0, Math.floor((now - sessionStartMsRef.current - pausedMs) / 1000));
-  }
-
-  function syncElapsedTime() {
-    setElapsedTime(computeElapsedSeconds());
   }
 
   async function startLocationTracking(activeSessionId: string) {
@@ -199,7 +211,6 @@ export default function RunScreen() {
     isPausedRef.current = false;
     isRunningRef.current = true;
 
-    setSessionId(session.id);
     setIsRunning(true);
     setIsPaused(false);
     setElapsedTime(0);
@@ -250,13 +261,12 @@ export default function RunScreen() {
       elapsed_time_sec: finalElapsed,
       moving_time_sec: finalElapsed,
       distance_km: Math.round(finalDistance * 1000) / 1000,
-      avg_pace_sec_per_km: finalDistance > 0 ? Math.round((finalElapsed / finalDistance)) : null,
+      avg_pace_sec_per_km: finalDistance > 0 ? Math.round(finalElapsed / finalDistance) : null,
       avg_speed_kmh: paceMinPerKm > 0 ? Math.round((60 / paceMinPerKm) * 100) / 100 : null,
       calories_kcal: finalDistance > 0 ? Math.round(finalDistance * 60) : null,
       route_point_count: pointIndexRef.current,
     });
 
-    setSessionId(null);
     sessionIdRef.current = null;
     setIsRunning(false);
     setIsPaused(false);
@@ -279,7 +289,6 @@ export default function RunScreen() {
       await services.runSession.update(sessionIdRef.current, { session_status: 'discarded' });
     }
 
-    setSessionId(null);
     sessionIdRef.current = null;
     setIsRunning(false);
     setIsPaused(false);
@@ -312,7 +321,10 @@ export default function RunScreen() {
             <View style={styles.metricGrid}>
               <MetricCard value={formatDuration(elapsedTime)} label="时间" />
               <MetricCard value={distance.toFixed(2)} label="公里" />
-              <MetricCard value={paceMinPerKm > 0 ? formatPace(paceMinPerKm) : '--:--'} label="配速" />
+              <MetricCard
+                value={paceMinPerKm > 0 ? formatPace(paceMinPerKm) : '--:--'}
+                label="配速"
+              />
             </View>
             <View style={styles.statusRow}>
               <StatusPill
@@ -338,7 +350,10 @@ export default function RunScreen() {
                   : '还未配置 API Key，先到设置页补充百度地图接口。'}
               </Text>
             </View>
-            <TouchableOpacity style={styles.inlineAction} onPress={() => router.push('/settings/maps')}>
+            <TouchableOpacity
+              style={styles.inlineAction}
+              onPress={() => router.push('/settings/maps')}
+            >
               <Text style={styles.inlineActionText}>{baiduMapApiKey ? '查看' : '设置'}</Text>
             </TouchableOpacity>
           </View>
@@ -366,14 +381,19 @@ export default function RunScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>跑步</Text>
-        <Text style={styles.subtitle}>和首页、计划页统一的配色与卡片风格，跑步入口保持一致体验。</Text>
+        <Text style={styles.subtitle}>
+          和首页、计划页统一的配色与卡片风格，跑步入口保持一致体验。
+        </Text>
       </View>
 
       <View style={styles.content}>
         <View style={styles.metricGrid}>
           <MetricCard value={String(weeklyStats.count)} label="本周跑步" />
           <MetricCard value={`${weeklyStats.totalDistance.toFixed(1)} km`} label="本周距离" />
-          <MetricCard value={lastRun ? formatDuration(lastRun.elapsed_time_sec || 0) : '--:--'} label="上次用时" />
+          <MetricCard
+            value={lastRun ? formatDuration(lastRun.elapsed_time_sec || 0) : '--:--'}
+            label="上次用时"
+          />
         </View>
 
         <TouchableOpacity style={styles.startButton} onPress={handleStartRun}>
@@ -391,7 +411,10 @@ export default function RunScreen() {
                 : '未配置百度地图 API Key，先到设置页补充接口信息。'}
             </Text>
           </View>
-          <TouchableOpacity style={styles.inlineAction} onPress={() => router.push('/settings/maps')}>
+          <TouchableOpacity
+            style={styles.inlineAction}
+            onPress={() => router.push('/settings/maps')}
+          >
             <Text style={styles.inlineActionText}>{baiduMapApiKey ? '查看' : '设置'}</Text>
           </TouchableOpacity>
         </View>
@@ -410,9 +433,13 @@ export default function RunScreen() {
                 </Text>
                 <View style={styles.lastRunStats}>
                   <Text style={styles.lastRunStat}>{formatDistance(lastRun.distance_km || 0)}</Text>
-                  <Text style={styles.lastRunStat}>{formatDuration(lastRun.elapsed_time_sec || 0)}</Text>
                   <Text style={styles.lastRunStat}>
-                    {lastRun.avg_pace_sec_per_km ? `${formatPace(lastRun.avg_pace_sec_per_km / 60)}/km` : '--:--'}
+                    {formatDuration(lastRun.elapsed_time_sec || 0)}
+                  </Text>
+                  <Text style={styles.lastRunStat}>
+                    {lastRun.avg_pace_sec_per_km
+                      ? `${formatPace(lastRun.avg_pace_sec_per_km / 60)}/km`
+                      : '--:--'}
                   </Text>
                 </View>
               </>
@@ -425,10 +452,20 @@ export default function RunScreen() {
           </View>
         </View>
 
-        <View style={[styles.gpsCard, gpsStatus === 'denied' ? styles.gpsCardError : styles.gpsCardOk]}>
-          <Ionicons name="location" size={18} color={gpsStatus === 'denied' ? '#DC2626' : '#16A34A'} />
+        <View
+          style={[styles.gpsCard, gpsStatus === 'denied' ? styles.gpsCardError : styles.gpsCardOk]}
+        >
+          <Ionicons
+            name="location"
+            size={18}
+            color={gpsStatus === 'denied' ? '#DC2626' : '#16A34A'}
+          />
           <Text style={[styles.gpsText, gpsStatus === 'denied' && styles.gpsTextError]}>
-            {gpsStatus === 'checking' ? '正在检查 GPS 权限...' : gpsStatus === 'ready' ? 'GPS 已就绪' : 'GPS 权限未开启'}
+            {gpsStatus === 'checking'
+              ? '正在检查 GPS 权限...'
+              : gpsStatus === 'ready'
+                ? 'GPS 已就绪'
+                : 'GPS 权限未开启'}
           </Text>
         </View>
       </View>
@@ -445,7 +482,15 @@ function MetricCard({ value, label }: { value: string; label: string }) {
   );
 }
 
-function StatusPill({ icon, color, label }: { icon: keyof typeof Ionicons.glyphMap; color: string; label: string }) {
+function StatusPill({
+  icon,
+  color,
+  label,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  label: string;
+}) {
   return (
     <View style={styles.statusPill}>
       <Ionicons name={icon} size={16} color={color} />
@@ -460,9 +505,7 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 

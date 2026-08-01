@@ -1,32 +1,45 @@
-﻿import { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { getServices } from '../../src/database/services';
-import { Button, Header, InputField, SectionTitle } from '../../src/shared/components';
+import { Button, Header, SectionTitle } from '../../src/shared/components';
+import { NumericWheel, Stepper } from '../../src/shared/components/InputControls';
 
 const GOALS = [
   { id: 'fat_loss', title: '减脂', icon: 'flame', description: '优先控制体脂，保住力量和肌肉量。' },
   { id: 'muscle_gain', title: '增肌', icon: 'barbell', description: '增加肌肉围度与力量表现。' },
   { id: 'endurance', title: '耐力', icon: 'heart', description: '提升跑步和心肺能力。' },
-  { id: 'maintenance', title: '维持', icon: 'shield-checkmark', description: '维持目前的身体状态和训练节奏。' },
-  { id: 'recomposition', title: '体态重组', icon: 'sync', description: '兼顾减脂和增肌，逐步改善体态。' },
+  {
+    id: 'maintenance',
+    title: '维持',
+    icon: 'shield-checkmark',
+    description: '维持目前的身体状态和训练节奏。',
+  },
+  {
+    id: 'recomposition',
+    title: '体态重组',
+    icon: 'sync',
+    description: '兼顾减脂和增肌，逐步改善体态。',
+  },
 ];
 
 export default function GoalsScreen() {
   const router = useRouter();
   const [selectedGoal, setSelectedGoal] = useState('');
-  const [targetWeight, setTargetWeight] = useState('');
-  const [weeklyChange, setWeeklyChange] = useState('');
-  const [calorieTarget, setCalorieTarget] = useState('');
-  const [proteinTarget, setProteinTarget] = useState('');
-  const [waterTarget, setWaterTarget] = useState('');
+  const [targetWeight, setTargetWeight] = useState(0);
+  const [weeklyChange, setWeeklyChange] = useState(0);
+  const [calorieTarget, setCalorieTarget] = useState(0);
+  const [proteinTarget, setProteinTarget] = useState(0);
+  const [waterTarget, setWaterTarget] = useState(0);
   const [existingGoal, setExistingGoal] = useState<any>(null);
   const [saving, setSaving] = useState(false);
 
-  useFocusEffect(useCallback(() => {
-    loadData();
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
 
   async function loadData() {
     const services = getServices();
@@ -40,11 +53,11 @@ export default function GoalsScreen() {
 
     setExistingGoal(goal);
     setSelectedGoal(goal.goal_type);
-    setTargetWeight(goal.target_weight_kg?.toString() || '');
-    setWeeklyChange(goal.weekly_weight_change_target?.toString() || '');
-    setCalorieTarget(goal.target_calorie_strategy || '');
-    setProteinTarget(goal.target_protein_g?.toString() || '');
-    setWaterTarget(goal.target_water_ml?.toString() || '');
+    setTargetWeight(goal.target_weight_kg ?? 0);
+    setWeeklyChange(goal.weekly_weight_change_target ?? 0);
+    setCalorieTarget(goal.target_calorie_strategy ? Number(goal.target_calorie_strategy) || 0 : 0);
+    setProteinTarget(goal.target_protein_g ?? 0);
+    setWaterTarget(goal.target_water_ml ?? 0);
   }
 
   async function handleSave() {
@@ -65,12 +78,12 @@ export default function GoalsScreen() {
       await services.goalProfile.create({
         user_id: profile.id,
         goal_type: selectedGoal as any,
-        target_weight_kg: targetWeight ? Number.parseFloat(targetWeight) : null,
-        weekly_weight_change_target: weeklyChange ? Number.parseFloat(weeklyChange) : null,
+        target_weight_kg: targetWeight > 0 ? targetWeight : null,
+        weekly_weight_change_target: weeklyChange !== 0 ? weeklyChange : null,
         target_date: null,
-        target_calorie_strategy: calorieTarget || null,
-        target_protein_g: proteinTarget ? Number.parseFloat(proteinTarget) : null,
-        target_water_ml: waterTarget ? Number.parseFloat(waterTarget) : 2500,
+        target_calorie_strategy: calorieTarget > 0 ? String(calorieTarget) : null,
+        target_protein_g: proteinTarget > 0 ? proteinTarget : null,
+        target_water_ml: waterTarget > 0 ? waterTarget : 2500,
         notes: null,
         is_active: 1,
       });
@@ -90,33 +103,90 @@ export default function GoalsScreen() {
       <View style={styles.content}>
         <SectionTitle>主要目标</SectionTitle>
         <Text style={styles.description}>先定方向，再决定训练强度、跑量和营养目标。</Text>
-        {GOALS.map((goal) => (
+        {GOALS.map(goal => (
           <TouchableOpacity
             key={goal.id}
             style={[styles.goalCard, selectedGoal === goal.id && styles.goalCardSelected]}
             onPress={() => setSelectedGoal(goal.id)}
           >
             <View style={[styles.goalIcon, selectedGoal === goal.id && styles.goalIconSelected]}>
-              <Ionicons name={goal.icon as any} size={24} color={selectedGoal === goal.id ? '#FFFFFF' : '#2563EB'} />
+              <Ionicons
+                name={goal.icon as any}
+                size={24}
+                color={selectedGoal === goal.id ? '#FFFFFF' : '#2563EB'}
+              />
             </View>
             <View style={styles.goalInfo}>
-              <Text style={[styles.goalTitle, selectedGoal === goal.id && styles.goalTitleSelected]}>{goal.title}</Text>
+              <Text
+                style={[styles.goalTitle, selectedGoal === goal.id && styles.goalTitleSelected]}
+              >
+                {goal.title}
+              </Text>
               <Text style={styles.goalDescription}>{goal.description}</Text>
             </View>
-            {selectedGoal === goal.id ? <Ionicons name="checkmark-circle" size={24} color="#2563EB" /> : null}
+            {selectedGoal === goal.id ? (
+              <Ionicons name="checkmark-circle" size={24} color="#2563EB" />
+            ) : null}
           </TouchableOpacity>
         ))}
 
         <SectionTitle style={styles.sectionSpacing}>目标细节</SectionTitle>
-        <InputField label="目标体重（kg）" value={targetWeight} onChangeText={setTargetWeight} placeholder="70" keyboardType="numeric" />
-        <InputField label="每周体重变化（kg）" value={weeklyChange} onChangeText={setWeeklyChange} placeholder="-0.5" keyboardType="numeric" />
+        <Text style={styles.fieldLabel}>目标体重（kg）</Text>
+        <NumericWheel
+          value={targetWeight}
+          onChange={setTargetWeight}
+          min={20}
+          max={300}
+          step={0.5}
+          decimals={1}
+          suffix="kg"
+        />
+        <Text style={styles.fieldLabel}>每周体重变化（kg）</Text>
+        <Stepper
+          value={weeklyChange}
+          onChange={setWeeklyChange}
+          step={0.25}
+          decimals={2}
+          min={-2}
+          max={2}
+          suffix="kg"
+        />
 
         <SectionTitle style={styles.sectionSpacing}>营养与恢复目标</SectionTitle>
-        <InputField label="每日热量目标" value={calorieTarget} onChangeText={setCalorieTarget} placeholder="1900" keyboardType="numeric" />
-        <InputField label="每日蛋白质目标（g）" value={proteinTarget} onChangeText={setProteinTarget} placeholder="140" keyboardType="numeric" />
-        <InputField label="每日饮水目标（ml）" value={waterTarget} onChangeText={setWaterTarget} placeholder="2500" keyboardType="numeric" />
+        <Text style={styles.fieldLabel}>每日热量目标</Text>
+        <NumericWheel
+          value={calorieTarget}
+          onChange={setCalorieTarget}
+          min={0}
+          max={6000}
+          step={50}
+          suffix="kcal"
+        />
+        <Text style={styles.fieldLabel}>每日蛋白质目标（g）</Text>
+        <NumericWheel
+          value={proteinTarget}
+          onChange={setProteinTarget}
+          min={0}
+          max={400}
+          step={5}
+          suffix="g"
+        />
+        <Text style={styles.fieldLabel}>每日饮水目标（ml）</Text>
+        <NumericWheel
+          value={waterTarget}
+          onChange={setWaterTarget}
+          min={0}
+          max={10000}
+          step={50}
+          suffix="ml"
+        />
 
-        <Button title={saving ? '保存中...' : '保存目标'} onPress={handleSave} disabled={saving} style={styles.saveButton} />
+        <Button
+          title={saving ? '保存中...' : '保存目标'}
+          onPress={handleSave}
+          disabled={saving}
+          style={styles.saveButton}
+        />
       </View>
     </ScrollView>
   );
@@ -156,6 +226,7 @@ const styles = StyleSheet.create({
   goalTitle: { fontSize: 16, fontWeight: '600', color: '#0F172A' },
   goalTitleSelected: { color: '#2563EB' },
   goalDescription: { marginTop: 4, fontSize: 13, lineHeight: 18, color: '#64748B' },
+  fieldLabel: { fontSize: 14, fontWeight: '500', color: '#6B7280', marginBottom: 8, marginTop: 4 },
   sectionSpacing: { marginTop: 12 },
   saveButton: { marginTop: 22 },
 });

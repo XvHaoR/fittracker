@@ -1,4 +1,4 @@
-﻿import { Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { useDatabase } from '../src/shared/hooks/useDatabase';
@@ -34,7 +34,6 @@ export default function RootLayout() {
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="logs" options={{ headerShown: false }} />
-        <Stack.Screen name="run" options={{ headerShown: false }} />
         <Stack.Screen name="plan" options={{ headerShown: false }} />
       </Stack>
     </>
@@ -42,7 +41,13 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB', padding: 20 },
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    padding: 20,
+  },
   loadingText: { marginTop: 16, fontSize: 16, color: '#6B7280' },
   errorTitle: { fontSize: 20, fontWeight: 'bold', color: '#EF4444', marginBottom: 8 },
   errorMessage: { fontSize: 14, color: '#6B7280', textAlign: 'center', marginBottom: 12 },

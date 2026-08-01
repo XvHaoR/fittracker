@@ -2,7 +2,6 @@ import { generateId } from '../../shared/utils';
 import * as SQLite from 'expo-sqlite';
 import { WeightEntry } from '../../shared/types/database';
 
-
 export class WeightEntryService {
   constructor(private db: SQLite.SQLiteDatabase) {}
 

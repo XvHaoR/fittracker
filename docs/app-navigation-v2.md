@@ -6,6 +6,7 @@ The app should feel practical and fast.
 Daily actions must be easy to reach.
 
 Priority:
+
 1. today’s plan
 2. quick logging
 3. food logging
@@ -25,9 +26,11 @@ Recommended bottom tabs:
 - Me
 
 Alternative naming:
+
 - Home / Today / Run / Records / Settings
 
 Preferred for V2:
+
 - Home
 - Plan
 - Run
@@ -42,6 +45,7 @@ Purpose:
 Daily command center.
 
 Main content:
+
 - greeting and date
 - today’s training focus
 - today’s calorie target
@@ -63,6 +67,7 @@ Main content:
   - low-confidence food analysis needs confirmation
 
 Sections:
+
 - TodayPlanCard
 - DailyTargetsCard
 - ProgressOverviewCard
@@ -70,6 +75,7 @@ Sections:
 - PendingReviewCard
 
 States:
+
 - first-use empty
 - active-plan state
 - no-plan state
@@ -84,13 +90,16 @@ Purpose:
 See current plan and plan history.
 
 Subpages:
+
 - Current Plan
 - Day Detail
 - Plan Adjustment Review
 - Plan History
 
 ### 2.1 Current Plan page
+
 Content:
+
 - current plan block summary
 - weekly structure
 - today highlight
@@ -99,7 +108,9 @@ Content:
 - re-generate / adjust button
 
 ### 2.2 Day Detail page
+
 Content:
+
 - date
 - focus type
 - workout items
@@ -110,19 +121,24 @@ Content:
 - mark complete / partial / skipped / replaced
 
 ### 2.3 Plan Adjustment Review page
+
 Content:
+
 - why adjustment was triggered
 - changed days
 - old vs new summary
 - accept / inspect
 
 ### 2.4 Plan History page
+
 Content:
+
 - historical plan versions
 - date ranges
 - replaced/archived labels
 
 States:
+
 - no plan yet
 - active plan
 - adjustment pending
@@ -136,20 +152,25 @@ Purpose:
 Dedicated running feature.
 
 Subpages:
+
 - Run Dashboard
 - Active Run Session
 - Run Summary Detail
 - Run History
 
 ### 3.1 Run Dashboard
+
 Content:
+
 - start run button
 - last run summary
 - weekly run stats
 - GPS readiness / permission state
 
 ### 3.2 Active Run Session
+
 Content:
+
 - map
 - elapsed time
 - distance
@@ -159,7 +180,9 @@ Content:
 - battery or tracking hints if needed
 
 ### 3.3 Run Summary Detail
+
 Content:
+
 - route map
 - distance
 - duration
@@ -168,11 +191,14 @@ Content:
 - link to related plan day if any
 
 ### 3.4 Run History
+
 Content:
+
 - session list by date
 - quick stats
 
 States:
+
 - permission denied
 - weak signal
 - ready to start
@@ -189,6 +215,7 @@ Purpose:
 Central place for all records except running.
 
 Recommended sub-tabs inside Logs:
+
 - Meals
 - Water
 - Weight
@@ -196,7 +223,9 @@ Recommended sub-tabs inside Logs:
 - Workouts
 
 ### 4.1 Meals page
+
 Content:
+
 - today’s meal timeline
 - add meal manually
 - photo meal entry
@@ -204,35 +233,45 @@ Content:
 - daily calorie total
 
 Subpages:
+
 - Meal Photo Review
 - Meal Detail/Edit
 
 ### 4.2 Water page
+
 Content:
+
 - today water total
 - quick add buttons
 - history chart/list
 
 ### 4.3 Weight page
+
 Content:
+
 - latest weight
 - quick add
 - trend chart
 - history list
 
 ### 4.4 Measurements page
+
 Content:
+
 - latest waist/chest/hip/etc
 - add/edit measurement
 - trend chart or list
 
 ### 4.5 Workouts page
+
 Content:
+
 - workout completion history
 - ad hoc workout logging
 - manual edit of completion details
 
 States:
+
 - empty history
 - partial history
 - AI meal pending confirmation
@@ -246,6 +285,7 @@ Purpose:
 Profile, goals, AI settings, and app settings.
 
 Subpages:
+
 - Profile
 - Goal Settings
 - AI Settings
@@ -253,7 +293,9 @@ Subpages:
 - App Settings
 
 ### 5.1 Profile
+
 Content:
+
 - body baseline
 - height
 - training level
@@ -262,7 +304,9 @@ Content:
 - injury notes
 
 ### 5.2 Goal Settings
+
 Content:
+
 - current goal
 - target weight
 - target timeline
@@ -270,7 +314,9 @@ Content:
 - hydration target
 
 ### 5.3 AI Settings
+
 Content:
+
 - base URL
 - model name
 - test connection action
@@ -278,13 +324,17 @@ Content:
 - note that API key uses secure local storage
 
 ### 5.4 Summary Review
+
 Content:
+
 - weekly summaries
 - planning insights
 - what AI is using for future planning
 
 ### 5.5 App Settings
+
 Content:
+
 - units
 - default water quick-add sizes
 - running options
@@ -332,6 +382,7 @@ These should be accessible as modal flows:
 ## Onboarding flow
 
 Recommended onboarding pages:
+
 1. Welcome
 2. Basic profile
 3. Baseline body data
@@ -341,6 +392,7 @@ Recommended onboarding pages:
 7. Generate first plan
 
 The onboarding should end with:
+
 - profile saved
 - goal saved
 - AI connection ready

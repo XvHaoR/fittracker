@@ -1,10 +1,20 @@
-﻿import { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, ActivityIndicator } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Modal,
+  ActivityIndicator,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { getServices } from '../../src/database/services';
-import { DEFAULT_CALORIE_GOAL, DEFAULT_WATER_GOAL_ML } from '../../src/shared/constants';
+import { resolveNutritionTargets } from '../../src/shared/utils/goals';
 import { getToday } from '../../src/shared/utils';
+import { computeStreak } from '../../src/shared/stats/streak';
+import { NumericWheel } from '../../src/shared/components/InputControls';
 
 interface HomeState {
   profile: any;
@@ -16,6 +26,7 @@ interface HomeState {
   weight: number | null;
   workoutCount: number;
   aiReady: boolean;
+  streak: number;
 }
 
 export default function HomeScreen() {
@@ -30,14 +41,17 @@ export default function HomeScreen() {
     weight: null,
     workoutCount: 0,
     aiReady: false,
+    streak: 0,
   });
   const [loading, setLoading] = useState(true);
   const [showWeightModal, setShowWeightModal] = useState(false);
-  const [weightInput, setWeightInput] = useState('');
+  const [weightValue, setWeightValue] = useState(0);
 
-  useFocusEffect(useCallback(() => {
-    loadData();
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
 
   async function loadData() {
     setLoading(true);
@@ -46,7 +60,18 @@ export default function HomeScreen() {
       const today = getToday();
       const profile = await services.userProfile.ensurePrimaryProfile();
 
-      const [goal, baseline, calories, water, latestWeight, activePlan, workoutCount, aiSettings, apiKey] = await Promise.all([
+      const [
+        goal,
+        baseline,
+        calories,
+        water,
+        latestWeight,
+        activePlan,
+        workoutCount,
+        aiSettings,
+        apiKey,
+        activeDates,
+      ] = await Promise.all([
         services.goalProfile.getActive(profile.id),
         services.bodyBaseline.getLatest(profile.id),
         services.foodEntry.getTotalCaloriesByDate(profile.id, today),
@@ -56,9 +81,12 @@ export default function HomeScreen() {
         services.getWorkoutCompletionCount(profile.id, today),
         services.ai.getSettings(),
         services.ai.getApiKey(),
+        services.exerciseStats.getActiveDates(profile.id),
       ]);
 
-      const todayPlan = activePlan ? await services.workoutPlan.getDayPlan(activePlan.id, today) : null;
+      const todayPlan = activePlan
+        ? await services.workoutPlan.getDayPlan(activePlan.id, today)
+        : null;
 
       setState({
         profile,
@@ -70,21 +98,17 @@ export default function HomeScreen() {
         weight: latestWeight?.weight_kg ?? baseline?.weight_kg ?? null,
         workoutCount,
         aiReady: Boolean(aiSettings && apiKey),
+        streak: computeStreak(activeDates, today),
       });
     } catch {
-      setState((current) => ({ ...current, todayPlan: null }));
+      setState(current => ({ ...current, todayPlan: null }));
     } finally {
       setLoading(false);
     }
   }
 
   async function handleLogWeight() {
-    if (!weightInput || !state.profile) {
-      return;
-    }
-
-    const parsedWeight = Number.parseFloat(weightInput);
-    if (!Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+    if (weightValue <= 0 || !state.profile) {
       return;
     }
 
@@ -92,19 +116,20 @@ export default function HomeScreen() {
     await services.weightEntry.create({
       user_id: state.profile.id,
       measured_at: new Date().toISOString(),
-      weight_kg: parsedWeight,
+      weight_kg: weightValue,
       source_type: 'user',
       note: null,
     });
 
     setShowWeightModal(false);
-    setWeightInput('');
+    setWeightValue(0);
     loadData();
   }
 
   const greeting = getGreeting();
-  const calorieGoal = DEFAULT_CALORIE_GOAL;
-  const waterGoal = state.goal?.target_water_ml || DEFAULT_WATER_GOAL_ML;
+  const nutrition = resolveNutritionTargets(state.goal);
+  const calorieGoal = nutrition.calorieGoal;
+  const waterGoal = nutrition.waterGoal;
   const hasBodyProfile = Boolean(
     state.profile?.height_cm ||
     state.profile?.training_level ||
@@ -117,7 +142,9 @@ export default function HomeScreen() {
     {
       key: 'body',
       title: '完善身体信息',
-      description: hasBodyProfile ? '基础资料已建立，可随时更新。' : '补充身高、体重、腰围和训练背景，建议先完成。',
+      description: hasBodyProfile
+        ? '基础资料已建立，可随时更新。'
+        : '补充身高、体重、腰围和训练背景，建议先完成。',
       ready: hasBodyProfile,
       icon: 'person-circle-outline' as const,
       actionLabel: hasBodyProfile ? '查看资料' : '录入资料',
@@ -126,7 +153,9 @@ export default function HomeScreen() {
     {
       key: 'goal',
       title: '设置训练目标',
-      description: state.goal ? describeGoal(state.goal.goal_type) : '减脂、增肌、耐力等目标会直接影响计划策略。',
+      description: state.goal
+        ? describeGoal(state.goal.goal_type)
+        : '减脂、增肌、耐力等目标会直接影响计划策略。',
       ready: Boolean(state.goal),
       icon: 'flag-outline' as const,
       actionLabel: state.goal ? '调整目标' : '设置目标',
@@ -135,7 +164,9 @@ export default function HomeScreen() {
     {
       key: 'ai',
       title: '连接 AI 教练',
-      description: state.aiReady ? 'AI 已连接，可生成更个性化的饮食和训练建议。' : '可选配置。未连接前仍可先记录训练和使用本地计划。',
+      description: state.aiReady
+        ? 'AI 已连接，可生成更个性化的饮食和训练建议。'
+        : '可选配置。未连接前仍可先记录训练和使用本地计划。',
       ready: state.aiReady,
       icon: 'hardware-chip-outline' as const,
       actionLabel: state.aiReady ? '查看 AI 设置' : '连接 AI',
@@ -144,7 +175,9 @@ export default function HomeScreen() {
     {
       key: 'plan',
       title: '准备训练计划',
-      description: state.todayPlan ? '今天已经有训练安排，进入计划页可继续查看。' : '设好目标后即可生成首个计划，没有 AI 时也能先用入门方案。',
+      description: state.todayPlan
+        ? '今天已经有训练安排，进入计划页可继续查看。'
+        : '设好目标后即可生成首个计划，没有 AI 时也能先用入门方案。',
       ready: Boolean(state.todayPlan),
       icon: 'calendar-outline' as const,
       actionLabel: state.todayPlan ? '查看计划' : '生成计划',
@@ -164,9 +197,17 @@ export default function HomeScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       <View style={styles.header}>
-        <Text style={styles.greeting}>{greeting}，{state.profile?.nickname || '开始今天的训练'}</Text>
+        <Text style={styles.greeting}>
+          {greeting}，{state.profile?.nickname || '开始今天的训练'}
+        </Text>
         <Text style={styles.subGreeting}>先打开主页，资料和 AI 设置都放在这里按需完成。</Text>
-        <Text style={styles.date}>{new Date().toLocaleDateString('zh-CN', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+        <Text style={styles.date}>
+          {new Date().toLocaleDateString('zh-CN', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          })}
+        </Text>
       </View>
 
       <View style={styles.section}>
@@ -175,7 +216,11 @@ export default function HomeScreen() {
           <View style={styles.heroTopRow}>
             <View>
               <Text style={styles.heroEyebrow}>Today</Text>
-              <Text style={styles.heroTitle}>{state.todayPlan ? formatFocusType(state.todayPlan.focus_type) : '今天还没有安排训练'}</Text>
+              <Text style={styles.heroTitle}>
+                {state.todayPlan
+                  ? formatFocusType(state.todayPlan.focus_type)
+                  : '今天还没有安排训练'}
+              </Text>
               <Text style={styles.heroSubtitle}>
                 {state.todayPlan
                   ? state.todayPlan.target_duration_min
@@ -188,16 +233,26 @@ export default function HomeScreen() {
               <Text style={styles.heroActionText}>{state.todayPlan ? '查看' : '去设置'}</Text>
             </TouchableOpacity>
           </View>
-          {state.todayPlan?.coach_note ? <Text style={styles.heroNote}>{state.todayPlan.coach_note}</Text> : null}
+          {state.todayPlan?.coach_note ? (
+            <Text style={styles.heroNote}>{state.todayPlan.coach_note}</Text>
+          ) : null}
         </View>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>开始设置</Text>
-        {setupItems.map((item) => (
-          <TouchableOpacity key={item.key} style={styles.setupCard} onPress={() => router.push(item.route as any)}>
+        {setupItems.map(item => (
+          <TouchableOpacity
+            key={item.key}
+            style={styles.setupCard}
+            onPress={() => router.push(item.route as any)}
+          >
             <View style={styles.setupIconWrap}>
-              <Ionicons name={item.ready ? 'checkmark-circle' : item.icon} size={22} color={item.ready ? '#10B981' : '#3B82F6'} />
+              <Ionicons
+                name={item.ready ? 'checkmark-circle' : item.icon}
+                size={22}
+                color={item.ready ? '#10B981' : '#3B82F6'}
+              />
             </View>
             <View style={styles.setupInfo}>
               <Text style={styles.setupTitle}>{item.title}</Text>
@@ -211,28 +266,77 @@ export default function HomeScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>快速操作</Text>
         <View style={styles.actionsGrid}>
-          <QuickAction icon="restaurant-outline" label="记录饮食" onPress={() => router.push('/logs/meals')} />
-          <QuickAction icon="water-outline" label="补水记录" onPress={() => router.push('/logs/water')} />
-          <QuickAction icon="scale-outline" label="记录体重" onPress={() => setShowWeightModal(true)} />
-          <QuickAction icon="walk-outline" label="开始跑步" onPress={() => router.push('/(tabs)/run')} />
+          <QuickAction
+            icon="restaurant-outline"
+            label="记录饮食"
+            onPress={() => router.push('/logs/meals')}
+          />
+          <QuickAction
+            icon="water-outline"
+            label="补水记录"
+            onPress={() => router.push('/logs/water')}
+          />
+          <QuickAction
+            icon="scale-outline"
+            label="记录体重"
+            onPress={() => {
+              setWeightValue(state.weight ?? 0);
+              setShowWeightModal(true);
+            }}
+          />
+          <QuickAction
+            icon="walk-outline"
+            label="开始跑步"
+            onPress={() => router.push('/(tabs)/run')}
+          />
         </View>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>今日进度</Text>
         <View style={styles.progressGrid}>
-          <ProgressCard value={`${state.workoutCount}/${state.todayPlan ? 1 : 0}`} label="训练完成" accent="#3B82F6" />
-          <ProgressCard value={`${Math.round(state.calories)}/${calorieGoal}`} label="热量摄入" accent="#F97316" />
-          <ProgressCard value={`${Math.round(state.water)}/${waterGoal}`} label="饮水毫升" accent="#0EA5E9" />
-          <ProgressCard value={state.weight ? state.weight.toFixed(1) : '--'} label="最近体重 kg" accent="#10B981" />
+          <ProgressCard
+            value={`${state.workoutCount}/${state.todayPlan ? 1 : 0}`}
+            label="训练完成"
+            accent="#3B82F6"
+          />
+          <ProgressCard
+            value={`${Math.round(state.calories)}/${calorieGoal}`}
+            label="热量摄入"
+            accent="#F97316"
+          />
+          <ProgressCard
+            value={`${Math.round(state.water)}/${waterGoal}`}
+            label="饮水毫升"
+            accent="#0EA5E9"
+          />
+          <ProgressCard
+            value={state.weight ? state.weight.toFixed(1) : '--'}
+            label="最近体重 kg"
+            accent="#10B981"
+          />
         </View>
+        {state.streak > 0 ? (
+          <View style={styles.streakBanner}>
+            <Ionicons name="flame" size={18} color="#F59E0B" />
+            <Text style={styles.streakText}>已连续坚持 {state.streak} 天训练，继续保持！</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.section}>
-        <View style={[styles.coachCard, state.aiReady ? styles.coachCardReady : styles.coachCardLocal]}>
-          <Ionicons name={state.aiReady ? 'sparkles' : 'construct-outline'} size={22} color={state.aiReady ? '#7C3AED' : '#1D4ED8'} />
+        <View
+          style={[styles.coachCard, state.aiReady ? styles.coachCardReady : styles.coachCardLocal]}
+        >
+          <Ionicons
+            name={state.aiReady ? 'sparkles' : 'construct-outline'}
+            size={22}
+            color={state.aiReady ? '#7C3AED' : '#1D4ED8'}
+          />
           <View style={styles.coachInfo}>
-            <Text style={styles.coachTitle}>{state.aiReady ? 'AI 教练已就绪' : '当前为本地模式'}</Text>
+            <Text style={styles.coachTitle}>
+              {state.aiReady ? 'AI 教练已就绪' : '当前为本地模式'}
+            </Text>
             <Text style={styles.coachDescription}>
               {state.aiReady
                 ? '完成目标设置后可以生成更个性化的计划，后续还能根据记录动态调整。'
@@ -246,17 +350,26 @@ export default function HomeScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>快速记录体重</Text>
-            <Text style={styles.modalLabel}>输入当前体重，稍后可以在资料页补充更完整的身体数据。</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="75.0"
-              keyboardType="decimal-pad"
-              value={weightInput}
-              onChangeText={setWeightInput}
-              autoFocus
+            <Text style={styles.modalLabel}>
+              滚动选择当前体重，稍后可以在资料页补充更完整的身体数据。
+            </Text>
+            <NumericWheel
+              value={weightValue}
+              onChange={setWeightValue}
+              min={20}
+              max={300}
+              step={0.5}
+              decimals={1}
+              suffix="kg"
             />
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={styles.modalSecondary} onPress={() => { setShowWeightModal(false); setWeightInput(''); }}>
+              <TouchableOpacity
+                style={styles.modalSecondary}
+                onPress={() => {
+                  setShowWeightModal(false);
+                  setWeightValue(0);
+                }}
+              >
                 <Text style={styles.modalSecondaryText}>取消</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalPrimary} onPress={handleLogWeight}>
@@ -270,7 +383,15 @@ export default function HomeScreen() {
   );
 }
 
-function QuickAction({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
+function QuickAction({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <TouchableOpacity style={styles.actionButton} onPress={onPress}>
       <Ionicons name={icon} size={24} color="#2563EB" />
@@ -323,7 +444,12 @@ function describeGoal(goalType: string) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F7FB' },
   contentContainer: { paddingBottom: 32 },
-  loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F4F7FB' },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F4F7FB',
+  },
   loadingText: { marginTop: 12, fontSize: 15, color: '#64748B' },
   header: {
     paddingHorizontal: 20,
@@ -348,11 +474,27 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 3,
   },
-  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  heroEyebrow: { fontSize: 12, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  heroEyebrow: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   heroTitle: { marginTop: 6, fontSize: 22, fontWeight: '700', color: '#0F172A' },
   heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 20, color: '#475569', maxWidth: 220 },
-  heroAction: { backgroundColor: '#DBEAFE', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  heroAction: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
   heroActionText: { color: '#1D4ED8', fontSize: 14, fontWeight: '600' },
   heroNote: { marginTop: 12, fontSize: 13, lineHeight: 18, color: '#1D4ED8' },
   setupCard: {
@@ -398,6 +540,16 @@ const styles = StyleSheet.create({
   },
   actionLabel: { marginTop: 10, fontSize: 14, color: '#334155', fontWeight: '500' },
   progressGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  streakBanner: {
+    marginTop: 4,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  streakText: { marginLeft: 8, fontSize: 13, color: '#92400E', fontWeight: '600' },
   progressCard: {
     width: '48%',
     backgroundColor: '#FFFFFF',
@@ -423,14 +575,32 @@ const styles = StyleSheet.create({
   coachInfo: { flex: 1, marginLeft: 12 },
   coachTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
   coachDescription: { marginTop: 6, fontSize: 14, lineHeight: 20, color: '#475569' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
   modalCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20 },
   modalTitle: { fontSize: 20, fontWeight: '700', color: '#0F172A' },
-  modalLabel: { marginTop: 8, fontSize: 14, lineHeight: 20, color: '#64748B' },
-  modalInput: { marginTop: 16, backgroundColor: '#F8FAFC', borderRadius: 14, padding: 16, fontSize: 18, textAlign: 'center', borderWidth: 1, borderColor: '#E2E8F0' },
+  modalLabel: { marginTop: 8, fontSize: 14, lineHeight: 20, color: '#64748B', marginBottom: 12 },
   modalButtons: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
-  modalSecondary: { width: '48%', paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center' },
+  modalSecondary: {
+    width: '48%',
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
   modalSecondaryText: { color: '#475569', fontSize: 15, fontWeight: '600' },
-  modalPrimary: { width: '48%', paddingVertical: 14, borderRadius: 14, backgroundColor: '#2563EB', alignItems: 'center' },
+  modalPrimary: {
+    width: '48%',
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+  },
   modalPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });
